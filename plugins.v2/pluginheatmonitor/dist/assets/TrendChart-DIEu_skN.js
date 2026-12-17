@@ -1,6 +1,42 @@
 import { importShared } from './__federation_fn_import-JrT3xvdd.js';
 import { _ as _export_sfc } from './_plugin-vue_export-helper-CRrXaTHX.js';
 
+const HEAT_MONITOR_ICON_URL = 'https://raw.githubusercontent.com/DzAvril/MoviePilot-Plugins/main/icons/heatmonitor.png';
+
+const DEFAULT_API_BASE = 'api/v1/';
+
+function resolveApiBase(api) {
+  const raw = typeof api?.defaults?.baseURL === 'string' ? api.defaults.baseURL.trim() : '';
+  if (!raw) {
+    return DEFAULT_API_BASE
+  }
+  return raw.endsWith('/') ? raw : `${raw}/`
+}
+
+function isProxiedImageUrl(value) {
+  if (typeof value !== 'string') return false
+  return /^(?:https?:\/\/[^/]+)?\/?(?:.*\/)?system\/img\/[01](?:\?|$)/i.test(value.trim())
+}
+
+function resolvePluginIconUrl(icon, api) {
+  const text = typeof icon === 'string' ? icon.trim() : '';
+  if (!text || /^mdi-/i.test(text)) {
+    return ''
+  }
+  const apiBase = resolveApiBase(api);
+  if (isProxiedImageUrl(text)) {
+    const match = text.match(/^\/?api\/v1\/(system\/img\/.*)$/i);
+    if (match) {
+      return `${apiBase}${match[1]}`
+    }
+    return text
+  }
+  if (/^https?:\/\//i.test(text)) {
+    return `${apiBase}system/img/1?imgurl=${encodeURIComponent(text)}&cache=true`
+  }
+  return text
+}
+
 /*! *****************************************************************************
 Copyright (c) Microsoft Corporation.
 
@@ -14093,55 +14129,55 @@ registerShape('bezierCurve', BezierCurve);
 registerShape('arc', Arc);
 
 const graphic = /*#__PURE__*/Object.freeze(/*#__PURE__*/Object.defineProperty({
-    __proto__: null,
-    Arc,
-    BezierCurve,
-    BoundingRect,
-    Circle,
-    CompoundPath,
-    Ellipse,
-    Group: Group$3,
-    Image: ZRImage,
-    IncrementalDisplayable,
-    Line: Line$1,
-    LinearGradient,
-    OrientedBoundingRect,
-    Path,
-    Point,
-    Polygon,
-    Polyline: Polyline$1,
-    RadialGradient,
-    Rect: Rect$2,
-    Ring,
-    Sector,
-    Text: ZRText,
-    applyTransform,
-    clipPointsByRect,
-    clipRectByRect,
-    createIcon,
-    extendPath,
-    extendShape,
-    getShapeClass,
-    getTransform: getTransform$1,
-    groupTransition,
-    initProps,
-    isElementRemoved,
-    lineLineIntersect: lineLineIntersect$1,
-    linePolygonIntersect,
-    makeImage,
-    makePath,
-    mergePath,
-    registerShape,
-    removeElement,
-    removeElementWithFadeOut,
-    resizePath,
-    setTooltipConfig,
-    subPixelOptimize,
-    subPixelOptimizeLine,
-    subPixelOptimizeRect,
-    transformDirection,
-    traverseElements,
-    updateProps: updateProps$1
+  __proto__: null,
+  Arc,
+  BezierCurve,
+  BoundingRect,
+  Circle,
+  CompoundPath,
+  Ellipse,
+  Group: Group$3,
+  Image: ZRImage,
+  IncrementalDisplayable,
+  Line: Line$1,
+  LinearGradient,
+  OrientedBoundingRect,
+  Path,
+  Point,
+  Polygon,
+  Polyline: Polyline$1,
+  RadialGradient,
+  Rect: Rect$2,
+  Ring,
+  Sector,
+  Text: ZRText,
+  applyTransform,
+  clipPointsByRect,
+  clipRectByRect,
+  createIcon,
+  extendPath,
+  extendShape,
+  getShapeClass,
+  getTransform: getTransform$1,
+  groupTransition,
+  initProps,
+  isElementRemoved,
+  lineLineIntersect: lineLineIntersect$1,
+  linePolygonIntersect,
+  makeImage,
+  makePath,
+  mergePath,
+  registerShape,
+  removeElement,
+  removeElementWithFadeOut,
+  resizePath,
+  setTooltipConfig,
+  subPixelOptimize,
+  subPixelOptimizeLine,
+  subPixelOptimizeRect,
+  transformDirection,
+  traverseElements,
+  updateProps: updateProps$1
 }, Symbol.toStringTag, { value: 'Module' }));
 
 var EMPTY_OBJ = {};
@@ -80084,4 +80120,4 @@ return (_ctx, _cache) => {
 };
 const TrendChart = /*#__PURE__*/_export_sfc(_sfc_main, [['__scopeId',"data-v-696ba65f"]]);
 
-export { TrendChart as T };
+export { HEAT_MONITOR_ICON_URL as H, TrendChart as T, resolvePluginIconUrl as r };

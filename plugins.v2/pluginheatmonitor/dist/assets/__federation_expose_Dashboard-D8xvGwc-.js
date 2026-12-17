@@ -1,6 +1,6 @@
 import { importShared } from './__federation_fn_import-JrT3xvdd.js';
 import { _ as _export_sfc } from './_plugin-vue_export-helper-CRrXaTHX.js';
-import { T as TrendChart } from './TrendChart-0RIadg9q.js';
+import { r as resolvePluginIconUrl, H as HEAT_MONITOR_ICON_URL, T as TrendChart } from './TrendChart-DIEu_skN.js';
 
 const {renderList:_renderList,Fragment:_Fragment,openBlock:_openBlock$1,createElementBlock:_createElementBlock$1,toDisplayString:_toDisplayString$1,createTextVNode:_createTextVNode$1,resolveComponent:_resolveComponent$1,withCtx:_withCtx$1,createVNode:_createVNode$1,normalizeClass:_normalizeClass,normalizeStyle:_normalizeStyle,createElementVNode:_createElementVNode$1} = await importShared('vue');
 
@@ -290,7 +290,7 @@ return (_ctx, _cache) => {
 };
 const HeatmapLevels = /*#__PURE__*/_export_sfc(_sfc_main$1, [['__scopeId',"data-v-5e56b957"]]);
 
-const {resolveComponent:_resolveComponent,createVNode:_createVNode,createElementVNode:_createElementVNode,openBlock:_openBlock,createElementBlock:_createElementBlock,createCommentVNode:_createCommentVNode,createTextVNode:_createTextVNode,withCtx:_withCtx,toDisplayString:_toDisplayString,createBlock:_createBlock} = await importShared('vue');
+const {resolveComponent:_resolveComponent,createVNode:_createVNode,createElementVNode:_createElementVNode,openBlock:_openBlock,createElementBlock:_createElementBlock,createCommentVNode:_createCommentVNode,createTextVNode:_createTextVNode,withCtx:_withCtx,createBlock:_createBlock,toDisplayString:_toDisplayString} = await importShared('vue');
 
 
 const _hoisted_1 = { class: "heat-monitor-dashboard" };
@@ -386,6 +386,8 @@ const props = __props;
 
 // 使用Vuetify的响应式断点
 const { xs, sm } = useDisplay();
+
+const pluginLogoSrc = computed(() => resolvePluginIconUrl(HEAT_MONITOR_ICON_URL, props.api));
 
 // 从插件配置中获取Dashboard设置
 const dashboardConfig = computed(() => {
@@ -656,30 +658,55 @@ return (_ctx, _cache) => {
                                 class: "mr-3 plugin-logo"
                               }, {
                                 default: _withCtx(() => [
-                                  _createVNode(_component_v_img, {
-                                    src: "https://raw.githubusercontent.com/DzAvril/MoviePilot-Plugins/main/icons/heatmonitor.png",
-                                    alt: "Heat Monitor Logo"
-                                  }, {
-                                    placeholder: _withCtx(() => [
-                                      _createVNode(_component_v_icon, {
+                                  (pluginLogoSrc.value)
+                                    ? (_openBlock(), _createBlock(_component_v_img, {
+                                        key: 0,
+                                        src: pluginLogoSrc.value,
+                                        alt: "Heat Monitor Logo"
+                                      }, {
+                                        placeholder: _withCtx(() => [
+                                          _createVNode(_component_v_icon, {
+                                            color: "primary",
+                                            size: "24"
+                                          }, {
+                                            default: _withCtx(() => _cache[2] || (_cache[2] = [
+                                              _createTextVNode("mdi-chart-timeline-variant")
+                                            ])),
+                                            _: 1,
+                                            __: [2]
+                                          })
+                                        ]),
+                                        error: _withCtx(() => [
+                                          _createVNode(_component_v_icon, {
+                                            color: "primary",
+                                            size: "24"
+                                          }, {
+                                            default: _withCtx(() => _cache[3] || (_cache[3] = [
+                                              _createTextVNode("mdi-chart-timeline-variant")
+                                            ])),
+                                            _: 1,
+                                            __: [3]
+                                          })
+                                        ]),
+                                        _: 1
+                                      }, 8, ["src"]))
+                                    : (_openBlock(), _createBlock(_component_v_icon, {
+                                        key: 1,
                                         color: "primary",
                                         size: "24"
                                       }, {
-                                        default: _withCtx(() => _cache[2] || (_cache[2] = [
+                                        default: _withCtx(() => _cache[4] || (_cache[4] = [
                                           _createTextVNode("mdi-chart-timeline-variant")
                                         ])),
                                         _: 1,
-                                        __: [2]
-                                      })
-                                    ]),
-                                    _: 1
-                                  })
+                                        __: [4]
+                                      }))
                                 ]),
                                 _: 1
                               }),
                               _createElementVNode("div", null, [
                                 _createElementVNode("div", _hoisted_9, [
-                                  _cache[3] || (_cache[3] = _createTextVNode(" 插件热度监控 ")),
+                                  _cache[5] || (_cache[5] = _createTextVNode(" 插件热度监控 ")),
                                   (selectedPeriod.value)
                                     ? (_openBlock(), _createBlock(_component_v_chip, {
                                         key: 0,
@@ -752,7 +779,7 @@ return (_ctx, _cache) => {
                                     default: _withCtx(() => [
                                       _createElementVNode("div", _hoisted_14, [
                                         _createElementVNode("div", _hoisted_15, [
-                                          _cache[4] || (_cache[4] = _createElementVNode("span", { class: "text-body-2" }, "总下载量", -1)),
+                                          _cache[6] || (_cache[6] = _createElementVNode("span", { class: "text-body-2" }, "总下载量", -1)),
                                           _createVNode(_component_v_chip, {
                                             size: "small",
                                             color: "primary",
@@ -765,7 +792,7 @@ return (_ctx, _cache) => {
                                           })
                                         ]),
                                         _createElementVNode("div", _hoisted_16, [
-                                          _cache[5] || (_cache[5] = _createElementVNode("span", { class: "text-body-2" }, "增长量", -1)),
+                                          _cache[7] || (_cache[7] = _createElementVNode("span", { class: "text-body-2" }, "增长量", -1)),
                                           _createVNode(_component_v_chip, {
                                             size: "small",
                                             color: selectedPeriodData.value.growth > 0 ? 'success' : 'grey',
@@ -778,7 +805,7 @@ return (_ctx, _cache) => {
                                           }, 8, ["color"])
                                         ]),
                                         _createElementVNode("div", _hoisted_17, [
-                                          _cache[6] || (_cache[6] = _createElementVNode("span", { class: "text-body-2" }, "最后更新", -1)),
+                                          _cache[8] || (_cache[8] = _createElementVNode("span", { class: "text-body-2" }, "最后更新", -1)),
                                           _createElementVNode("span", _hoisted_18, _toDisplayString(selectedPeriodData.value.lastUpdate || '未知'), 1)
                                         ])
                                       ])
@@ -812,24 +839,49 @@ return (_ctx, _cache) => {
                       class: "mr-4 plugin-logo"
                     }, {
                       default: _withCtx(() => [
-                        _createVNode(_component_v_img, {
-                          src: "https://raw.githubusercontent.com/DzAvril/MoviePilot-Plugins/main/icons/heatmonitor.png",
-                          alt: "Heat Monitor Logo"
-                        }, {
-                          placeholder: _withCtx(() => [
-                            _createVNode(_component_v_icon, {
+                        (pluginLogoSrc.value)
+                          ? (_openBlock(), _createBlock(_component_v_img, {
+                              key: 0,
+                              src: pluginLogoSrc.value,
+                              alt: "Heat Monitor Logo"
+                            }, {
+                              placeholder: _withCtx(() => [
+                                _createVNode(_component_v_icon, {
+                                  color: "primary",
+                                  size: "28"
+                                }, {
+                                  default: _withCtx(() => _cache[9] || (_cache[9] = [
+                                    _createTextVNode("mdi-chart-timeline-variant")
+                                  ])),
+                                  _: 1,
+                                  __: [9]
+                                })
+                              ]),
+                              error: _withCtx(() => [
+                                _createVNode(_component_v_icon, {
+                                  color: "primary",
+                                  size: "28"
+                                }, {
+                                  default: _withCtx(() => _cache[10] || (_cache[10] = [
+                                    _createTextVNode("mdi-chart-timeline-variant")
+                                  ])),
+                                  _: 1,
+                                  __: [10]
+                                })
+                              ]),
+                              _: 1
+                            }, 8, ["src"]))
+                          : (_openBlock(), _createBlock(_component_v_icon, {
+                              key: 1,
                               color: "primary",
                               size: "28"
                             }, {
-                              default: _withCtx(() => _cache[7] || (_cache[7] = [
+                              default: _withCtx(() => _cache[11] || (_cache[11] = [
                                 _createTextVNode("mdi-chart-timeline-variant")
                               ])),
                               _: 1,
-                              __: [7]
-                            })
-                          ]),
-                          _: 1
-                        })
+                              __: [11]
+                            }))
                       ]),
                       _: 1
                     }),
@@ -892,7 +944,7 @@ return (_ctx, _cache) => {
                           color: "primary",
                           size: "40"
                         }),
-                        _cache[8] || (_cache[8] = _createElementVNode("div", { class: "text-caption mt-2 text-medium-emphasis" }, "正在加载插件热度数据...", -1))
+                        _cache[12] || (_cache[12] = _createElementVNode("div", { class: "text-caption mt-2 text-medium-emphasis" }, "正在加载插件热度数据...", -1))
                       ])
                     ]))
                   : (_openBlock(), _createElementBlock("div", _hoisted_24, [
@@ -949,16 +1001,16 @@ return (_ctx, _cache) => {
                               }, {
                                 default: _withCtx(() => [
                                   _createVNode(_component_v_icon, { start: "" }, {
-                                    default: _withCtx(() => _cache[9] || (_cache[9] = [
+                                    default: _withCtx(() => _cache[13] || (_cache[13] = [
                                       _createTextVNode("mdi-chart-timeline-variant")
                                     ])),
                                     _: 1,
-                                    __: [9]
+                                    __: [13]
                                   }),
-                                  _cache[10] || (_cache[10] = _createTextVNode(" 热力图 "))
+                                  _cache[14] || (_cache[14] = _createTextVNode(" 热力图 "))
                                 ]),
                                 _: 1,
-                                __: [10]
+                                __: [14]
                               }),
                               _createVNode(_component_v_btn, {
                                 value: "trend",
@@ -966,16 +1018,16 @@ return (_ctx, _cache) => {
                               }, {
                                 default: _withCtx(() => [
                                   _createVNode(_component_v_icon, { start: "" }, {
-                                    default: _withCtx(() => _cache[11] || (_cache[11] = [
+                                    default: _withCtx(() => _cache[15] || (_cache[15] = [
                                       _createTextVNode("mdi-chart-line")
                                     ])),
                                     _: 1,
-                                    __: [11]
+                                    __: [15]
                                   }),
-                                  _cache[12] || (_cache[12] = _createTextVNode(" 趋势图 "))
+                                  _cache[16] || (_cache[16] = _createTextVNode(" 趋势图 "))
                                 ]),
                                 _: 1,
-                                __: [12]
+                                __: [16]
                               })
                             ]),
                             _: 1
@@ -1016,11 +1068,11 @@ return (_ctx, _cache) => {
                                       class: "mr-2",
                                       size: "18"
                                     }, {
-                                      default: _withCtx(() => _cache[13] || (_cache[13] = [
+                                      default: _withCtx(() => _cache[17] || (_cache[17] = [
                                         _createTextVNode("mdi-information-outline")
                                       ])),
                                       _: 1,
-                                      __: [13]
+                                      __: [17]
                                     }),
                                     _createTextVNode(" " + _toDisplayString(selectedPeriodText.value) + "详细数据 ", 1)
                                   ]),
@@ -1047,14 +1099,14 @@ return (_ctx, _cache) => {
                                                     class: "mb-2",
                                                     color: "primary"
                                                   }, {
-                                                    default: _withCtx(() => _cache[14] || (_cache[14] = [
+                                                    default: _withCtx(() => _cache[18] || (_cache[18] = [
                                                       _createTextVNode("mdi-download")
                                                     ])),
                                                     _: 1,
-                                                    __: [14]
+                                                    __: [18]
                                                   }),
                                                   _createElementVNode("div", _hoisted_35, _toDisplayString(selectedPeriodData.value.downloads?.toLocaleString() || 0), 1),
-                                                  _cache[15] || (_cache[15] = _createElementVNode("div", { class: "text-caption text-medium-emphasis" }, "总下载量", -1))
+                                                  _cache[19] || (_cache[19] = _createElementVNode("div", { class: "text-caption text-medium-emphasis" }, "总下载量", -1))
                                                 ])
                                               ]),
                                               _: 1
@@ -1079,14 +1131,14 @@ return (_ctx, _cache) => {
                                                     class: "mb-2",
                                                     color: "success"
                                                   }, {
-                                                    default: _withCtx(() => _cache[16] || (_cache[16] = [
+                                                    default: _withCtx(() => _cache[20] || (_cache[20] = [
                                                       _createTextVNode("mdi-trending-up")
                                                     ])),
                                                     _: 1,
-                                                    __: [16]
+                                                    __: [20]
                                                   }),
                                                   _createElementVNode("div", _hoisted_37, " +" + _toDisplayString(selectedPeriodData.value.growth?.toLocaleString() || 0), 1),
-                                                  _cache[17] || (_cache[17] = _createElementVNode("div", { class: "text-caption text-medium-emphasis" }, "增长量", -1))
+                                                  _cache[21] || (_cache[21] = _createElementVNode("div", { class: "text-caption text-medium-emphasis" }, "增长量", -1))
                                                 ])
                                               ]),
                                               _: 1
@@ -1111,14 +1163,14 @@ return (_ctx, _cache) => {
                                                     class: "mb-2",
                                                     color: "info"
                                                   }, {
-                                                    default: _withCtx(() => _cache[18] || (_cache[18] = [
+                                                    default: _withCtx(() => _cache[22] || (_cache[22] = [
                                                       _createTextVNode("mdi-calendar")
                                                     ])),
                                                     _: 1,
-                                                    __: [18]
+                                                    __: [22]
                                                   }),
                                                   _createElementVNode("div", _hoisted_39, _toDisplayString(selectedPeriodData.value.period || '未知'), 1),
-                                                  _cache[19] || (_cache[19] = _createElementVNode("div", { class: "text-caption text-medium-emphasis" }, "时间段", -1))
+                                                  _cache[23] || (_cache[23] = _createElementVNode("div", { class: "text-caption text-medium-emphasis" }, "时间段", -1))
                                                 ])
                                               ]),
                                               _: 1
@@ -1143,14 +1195,14 @@ return (_ctx, _cache) => {
                                                     class: "mb-2",
                                                     color: "warning"
                                                   }, {
-                                                    default: _withCtx(() => _cache[20] || (_cache[20] = [
+                                                    default: _withCtx(() => _cache[24] || (_cache[24] = [
                                                       _createTextVNode("mdi-clock-outline")
                                                     ])),
                                                     _: 1,
-                                                    __: [20]
+                                                    __: [24]
                                                   }),
                                                   _createElementVNode("div", _hoisted_41, _toDisplayString(selectedPeriodData.value.lastUpdate || '未知'), 1),
-                                                  _cache[21] || (_cache[21] = _createElementVNode("div", { class: "text-caption text-medium-emphasis" }, "最后更新", -1))
+                                                  _cache[25] || (_cache[25] = _createElementVNode("div", { class: "text-caption text-medium-emphasis" }, "最后更新", -1))
                                                 ])
                                               ]),
                                               _: 1
@@ -1181,6 +1233,6 @@ return (_ctx, _cache) => {
 }
 
 };
-const Dashboard = /*#__PURE__*/_export_sfc(_sfc_main, [['__scopeId',"data-v-e72b01fe"]]);
+const Dashboard = /*#__PURE__*/_export_sfc(_sfc_main, [['__scopeId',"data-v-ac8eb5bc"]]);
 
 export { Dashboard as default };

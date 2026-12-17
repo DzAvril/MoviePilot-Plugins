@@ -179,6 +179,7 @@
                 v-for="plugin in sortedPlugins"
                 :key="plugin.plugin_id || plugin.id"
                 :plugin="plugin"
+                :api="api"
                 :is-active="selectedPlugin && (selectedPlugin.id || selectedPlugin.plugin_id) === (plugin.id || plugin.plugin_id)"
                 @click="selectPlugin(plugin)"
               />

@@ -1,10 +1,10 @@
 import { importShared } from './__federation_fn_import-JrT3xvdd.js';
 import { _ as _export_sfc } from './_plugin-vue_export-helper-CRrXaTHX.js';
-import { T as TrendChart } from './TrendChart-0RIadg9q.js';
+import { r as resolvePluginIconUrl, T as TrendChart } from './TrendChart-DIEu_skN.js';
 
 const {createElementVNode:_createElementVNode$6,openBlock:_openBlock$6,createElementBlock:_createElementBlock$5,createCommentVNode:_createCommentVNode$5,createTextVNode:_createTextVNode$6,resolveComponent:_resolveComponent$5,withCtx:_withCtx$5,createVNode:_createVNode$5,toDisplayString:_toDisplayString$6,normalizeStyle:_normalizeStyle$3,normalizeClass:_normalizeClass$4,createBlock:_createBlock$5} = await importShared('vue');
 
-const {computed: computed$4} = await importShared('vue');
+const {computed: computed$5} = await importShared('vue');
 
 const {toDisplayString:_toDisplayString$5,createElementVNode:_createElementVNode$5,createTextVNode:_createTextVNode$5,openBlock:_openBlock$5,createElementBlock:_createElementBlock$4,createCommentVNode:_createCommentVNode$4,normalizeClass:_normalizeClass$3,normalizeStyle:_normalizeStyle$2} = await importShared('vue');
 
@@ -20,7 +20,7 @@ const _hoisted_7$4 = {
   class: "shine-effect"
 };
 
-const {computed: computed$3} = await importShared('vue');
+const {computed: computed$4} = await importShared('vue');
 
 
 
@@ -49,21 +49,21 @@ const _sfc_main$5 = {
 
 const props = __props;
 
-const progressPercent = computed$3(() => {
+const progressPercent = computed$4(() => {
   if (!props.target || props.target <= 0) return 0
   const pct = (props.current / props.target) * 100;
   return Math.min(Math.round(pct), 1000) // 允许超过100%，但在轨道上限制为100%
 });
 
-const clampedPercent = computed$3(() => {
+const clampedPercent = computed$4(() => {
   return Math.min(progressPercent.value, 100)
 });
 
-const isCompleted = computed$3(() => {
+const isCompleted = computed$4(() => {
   return progressPercent.value >= 100
 });
 
-const fillClass = computed$3(() => {
+const fillClass = computed$4(() => {
   const pct = progressPercent.value;
   if (pct >= 100) return 'progress-fill--completed'
   if (pct >= 80) return 'progress-fill--success'
@@ -101,18 +101,21 @@ const {createTextVNode:_createTextVNode$4,resolveComponent:_resolveComponent$4,w
 
 
 const _hoisted_1$4 = { class: "avatar-placeholder" };
-const _hoisted_2$4 = {
+const _hoisted_2$4 = { class: "avatar-placeholder" };
+const _hoisted_3$4 = {
   key: 1,
   class: "avatar-placeholder"
 };
-const _hoisted_3$4 = { class: "plugin-list-item__content" };
-const _hoisted_4$4 = { class: "plugin-list-item__header" };
-const _hoisted_5$4 = { class: "plugin-list-item__name text-truncate" };
-const _hoisted_6$3 = {
+const _hoisted_4$4 = { class: "plugin-list-item__content" };
+const _hoisted_5$4 = { class: "plugin-list-item__header" };
+const _hoisted_6$3 = { class: "plugin-list-item__name text-truncate" };
+const _hoisted_7$3 = {
   key: 0,
   class: "plugin-list-item__desc text-truncate"
 };
-const _hoisted_7$3 = { class: "mt-1" };
+const _hoisted_8$3 = { class: "mt-1" };
+
+const {computed: computed$3} = await importShared('vue');
 
 
 const _sfc_main$4 = {
@@ -122,6 +125,10 @@ const _sfc_main$4 = {
     type: Object,
     required: true
   },
+  api: {
+    type: Object,
+    default: null
+  },
   isActive: {
     type: Boolean,
     default: false
@@ -129,6 +136,12 @@ const _sfc_main$4 = {
 },
   emits: ['click'],
   setup(__props) {
+
+const props = __props;
+
+const pluginIconSrc = computed$3(() =>
+  resolvePluginIconUrl(props.plugin.plugin_icon || props.plugin.icon, props.api)
+);
 
 
 
@@ -147,10 +160,10 @@ return (_ctx, _cache) => {
       class: "plugin-avatar"
     }, {
       default: _withCtx$4(() => [
-        (__props.plugin.plugin_icon || __props.plugin.icon)
+        (pluginIconSrc.value)
           ? (_openBlock$4(), _createBlock$4(_component_v_img, {
               key: 0,
-              src: __props.plugin.plugin_icon || __props.plugin.icon
+              src: pluginIconSrc.value
             }, {
               placeholder: _withCtx$4(() => [
                 _createElementVNode$4("div", _hoisted_1$4, [
@@ -166,26 +179,40 @@ return (_ctx, _cache) => {
                   })
                 ])
               ]),
+              error: _withCtx$4(() => [
+                _createElementVNode$4("div", _hoisted_2$4, [
+                  _createVNode$4(_component_v_icon, {
+                    color: "primary",
+                    size: "20"
+                  }, {
+                    default: _withCtx$4(() => _cache[2] || (_cache[2] = [
+                      _createTextVNode$4("mdi-puzzle-outline")
+                    ])),
+                    _: 1,
+                    __: [2]
+                  })
+                ])
+              ]),
               _: 1
             }, 8, ["src"]))
-          : (_openBlock$4(), _createElementBlock$3("div", _hoisted_2$4, [
+          : (_openBlock$4(), _createElementBlock$3("div", _hoisted_3$4, [
               _createVNode$4(_component_v_icon, {
                 color: "primary",
                 size: "20"
               }, {
-                default: _withCtx$4(() => _cache[2] || (_cache[2] = [
+                default: _withCtx$4(() => _cache[3] || (_cache[3] = [
                   _createTextVNode$4("mdi-puzzle-outline")
                 ])),
                 _: 1,
-                __: [2]
+                __: [3]
               })
             ]))
       ]),
       _: 1
     }),
-    _createElementVNode$4("div", _hoisted_3$4, [
-      _createElementVNode$4("div", _hoisted_4$4, [
-        _createElementVNode$4("span", _hoisted_5$4, _toDisplayString$4(__props.plugin.plugin_name || __props.plugin.name), 1),
+    _createElementVNode$4("div", _hoisted_4$4, [
+      _createElementVNode$4("div", _hoisted_5$4, [
+        _createElementVNode$4("span", _hoisted_6$3, _toDisplayString$4(__props.plugin.plugin_name || __props.plugin.name), 1),
         _createVNode$4(_component_v_chip, {
           size: "x-small",
           color: "primary",
@@ -199,9 +226,9 @@ return (_ctx, _cache) => {
         })
       ]),
       (__props.plugin.desc)
-        ? (_openBlock$4(), _createElementBlock$3("div", _hoisted_6$3, _toDisplayString$4(__props.plugin.desc), 1))
+        ? (_openBlock$4(), _createElementBlock$3("div", _hoisted_7$3, _toDisplayString$4(__props.plugin.desc), 1))
         : _createCommentVNode$3("", true),
-      _createElementVNode$4("div", _hoisted_7$3, [
+      _createElementVNode$4("div", _hoisted_8$3, [
         _createVNode$4(ProgressBar, {
           current: __props.plugin.increment_since_last || 0,
           target: __props.plugin.download_increment || 100,
@@ -214,7 +241,7 @@ return (_ctx, _cache) => {
 }
 
 };
-const PluginListItem = /*#__PURE__*/_export_sfc(_sfc_main$4, [['__scopeId',"data-v-6054ae39"]]);
+const PluginListItem = /*#__PURE__*/_export_sfc(_sfc_main$4, [['__scopeId',"data-v-acc0193b"]]);
 
 const {resolveComponent:_resolveComponent$3,createVNode:_createVNode$3,toDisplayString:_toDisplayString$3,createElementVNode:_createElementVNode$3,createTextVNode:_createTextVNode$3,withCtx:_withCtx$3,openBlock:_openBlock$3,createBlock:_createBlock$3} = await importShared('vue');
 
@@ -382,7 +409,6 @@ const _hoisted_30$1 = { class: "text-body-2" };
 const {ref: ref$2,reactive: reactive$2,computed: computed$2,watch: watch$2,onMounted: onMounted$2,onUnmounted: onUnmounted$1} = await importShared('vue');
 
 const {useTheme} = await importShared('vuetify');
-
 
 
 const _sfc_main$2 = {
@@ -621,7 +647,7 @@ const monthLabels = computed$2(() => {
 // 获取插件图标
 function getPluginIcon(pluginId) {
   const plugin = pluginOptions.value.find(p => (p.plugin_id === pluginId || p.id === pluginId));
-  return plugin?.plugin_icon || plugin?.icon || null
+  return resolvePluginIconUrl(plugin?.plugin_icon || plugin?.icon, props.api) || null
 }
 
 // 统计方法
@@ -967,14 +993,23 @@ return (_ctx, _cache) => {
                                       __: [4]
                                     })
                                   ]),
+                                  error: _withCtx$2(() => [
+                                    _createVNode$2(_component_v_icon, null, {
+                                      default: _withCtx$2(() => _cache[5] || (_cache[5] = [
+                                        _createTextVNode$2("mdi-puzzle")
+                                      ])),
+                                      _: 1,
+                                      __: [5]
+                                    })
+                                  ]),
                                   _: 2
                                 }, 1032, ["src"]))
                               : (_openBlock$2(), _createBlock$2(_component_v_icon, { key: 1 }, {
-                                  default: _withCtx$2(() => _cache[5] || (_cache[5] = [
+                                  default: _withCtx$2(() => _cache[6] || (_cache[6] = [
                                     _createTextVNode$2("mdi-puzzle")
                                   ])),
                                   _: 1,
-                                  __: [5]
+                                  __: [6]
                                 }))
                           ]),
                           _: 2
@@ -993,11 +1028,11 @@ return (_ctx, _cache) => {
                         loading: resetting.value[pluginData.plugin_id || pluginData.id],
                         disabled: resetting.value[pluginData.plugin_id || pluginData.id]
                       }, {
-                        default: _withCtx$2(() => _cache[6] || (_cache[6] = [
+                        default: _withCtx$2(() => _cache[7] || (_cache[7] = [
                           _createTextVNode$2(" 重置数据 ")
                         ])),
                         _: 2,
-                        __: [6]
+                        __: [7]
                       }, 1032, ["onClick", "loading", "disabled"])
                     ])
                   ]))
@@ -1014,7 +1049,7 @@ return (_ctx, _cache) => {
                     }), 128))
                   ]),
                   _createElementVNode$2("div", _hoisted_11$2, [
-                    _cache[7] || (_cache[7] = _createElementVNode$2("div", { class: "weekday-labels" }, [
+                    _cache[8] || (_cache[8] = _createElementVNode$2("div", { class: "weekday-labels" }, [
                       _createElementVNode$2("span", {
                         class: "weekday-label",
                         style: {"grid-row":"2"}
@@ -1046,7 +1081,7 @@ return (_ctx, _cache) => {
               _createElementVNode$2("div", _hoisted_14$2, [
                 _createElementVNode$2("div", _hoisted_15$2, [
                   _createElementVNode$2("div", _hoisted_16$2, [
-                    _cache[8] || (_cache[8] = _createElementVNode$2("span", { class: "legend-label" }, "Less", -1)),
+                    _cache[9] || (_cache[9] = _createElementVNode$2("span", { class: "legend-label" }, "Less", -1)),
                     _createElementVNode$2("div", _hoisted_17$2, [
                       (_openBlock$2(), _createElementBlock$2(_Fragment$2, null, _renderList$2(5, (level) => {
                         return _createElementVNode$2("div", {
@@ -1056,7 +1091,7 @@ return (_ctx, _cache) => {
                         }, null, 6)
                       }), 64))
                     ]),
-                    _cache[9] || (_cache[9] = _createElementVNode$2("span", { class: "legend-label" }, "More", -1))
+                    _cache[10] || (_cache[10] = _createElementVNode$2("span", { class: "legend-label" }, "More", -1))
                   ])
                 ])
               ]),
@@ -1064,23 +1099,23 @@ return (_ctx, _cache) => {
                 ? (_openBlock$2(), _createElementBlock$2("div", _hoisted_18$2, [
                     _createElementVNode$2("div", _hoisted_19$2, [
                       _createElementVNode$2("div", _hoisted_20$2, _toDisplayString$2(getTotalDownloads(pluginData).toLocaleString()), 1),
-                      _cache[10] || (_cache[10] = _createElementVNode$2("div", { class: "text-caption" }, "总下载量", -1))
+                      _cache[11] || (_cache[11] = _createElementVNode$2("div", { class: "text-caption" }, "总下载量", -1))
                     ]),
                     _createElementVNode$2("div", _hoisted_21$2, [
                       _createElementVNode$2("div", _hoisted_22$2, _toDisplayString$2(getActiveDays(pluginData).toLocaleString()), 1),
-                      _cache[11] || (_cache[11] = _createElementVNode$2("div", { class: "text-caption" }, "活跃天数", -1))
+                      _cache[12] || (_cache[12] = _createElementVNode$2("div", { class: "text-caption" }, "活跃天数", -1))
                     ]),
                     _createElementVNode$2("div", _hoisted_23$2, [
                       _createElementVNode$2("div", _hoisted_24$2, _toDisplayString$2(getMaxDayContribution(pluginData).toLocaleString()), 1),
-                      _cache[12] || (_cache[12] = _createElementVNode$2("div", { class: "text-caption" }, "最高单日", -1))
+                      _cache[13] || (_cache[13] = _createElementVNode$2("div", { class: "text-caption" }, "最高单日", -1))
                     ]),
                     _createElementVNode$2("div", _hoisted_25$2, [
                       _createElementVNode$2("div", _hoisted_26$1, _toDisplayString$2(getTodayContribution(pluginData).toLocaleString()), 1),
-                      _cache[13] || (_cache[13] = _createElementVNode$2("div", { class: "text-caption" }, "今日新增", -1))
+                      _cache[14] || (_cache[14] = _createElementVNode$2("div", { class: "text-caption" }, "今日新增", -1))
                     ]),
                     _createElementVNode$2("div", _hoisted_27$1, [
                       _createElementVNode$2("div", _hoisted_28$1, _toDisplayString$2(getCurrentStreak(pluginData).toLocaleString()), 1),
-                      _cache[14] || (_cache[14] = _createElementVNode$2("div", { class: "text-caption" }, "连续天数", -1))
+                      _cache[15] || (_cache[15] = _createElementVNode$2("div", { class: "text-caption" }, "连续天数", -1))
                     ])
                   ]))
                 : _createCommentVNode$2("", true)
@@ -1092,14 +1127,14 @@ return (_ctx, _cache) => {
             size: "64",
             color: "grey-lighten-2"
           }, {
-            default: _withCtx$2(() => _cache[15] || (_cache[15] = [
+            default: _withCtx$2(() => _cache[16] || (_cache[16] = [
               _createTextVNode$2("mdi-chart-timeline-variant")
             ])),
             _: 1,
-            __: [15]
+            __: [16]
           }),
-          _cache[16] || (_cache[16] = _createElementVNode$2("div", { class: "text-h6 mt-2 text-medium-emphasis" }, "暂无监控插件数据", -1)),
-          _cache[17] || (_cache[17] = _createElementVNode$2("div", { class: "text-caption text-medium-emphasis" }, "请先配置要监控的插件", -1))
+          _cache[17] || (_cache[17] = _createElementVNode$2("div", { class: "text-h6 mt-2 text-medium-emphasis" }, "暂无监控插件数据", -1)),
+          _cache[18] || (_cache[18] = _createElementVNode$2("div", { class: "text-caption text-medium-emphasis" }, "请先配置要监控的插件", -1))
         ])),
     (_openBlock$2(), _createBlock$2(_Teleport$1, { to: "body" }, [
       (tooltip.show)
@@ -1124,16 +1159,16 @@ return (_ctx, _cache) => {
                   color: "warning",
                   class: "mr-2"
                 }, {
-                  default: _withCtx$2(() => _cache[18] || (_cache[18] = [
+                  default: _withCtx$2(() => _cache[19] || (_cache[19] = [
                     _createTextVNode$2("mdi-alert-circle")
                   ])),
                   _: 1,
-                  __: [18]
+                  __: [19]
                 }),
-                _cache[19] || (_cache[19] = _createTextVNode$2(" 确认重置热力图数据 "))
+                _cache[20] || (_cache[20] = _createTextVNode$2(" 确认重置热力图数据 "))
               ]),
               _: 1,
-              __: [19]
+              __: [20]
             }),
             _createVNode$2(_component_v_card_text, null, {
               default: _withCtx$2(() => [
@@ -1143,9 +1178,9 @@ return (_ctx, _cache) => {
                   class: "mb-4"
                 }, {
                   default: _withCtx$2(() => [
-                    _cache[20] || (_cache[20] = _createElementVNode$2("div", { class: "text-subtitle-2 mb-2" }, "⚠️ 重要提醒", -1)),
+                    _cache[21] || (_cache[21] = _createElementVNode$2("div", { class: "text-subtitle-2 mb-2" }, "⚠️ 重要提醒", -1)),
                     _createElementVNode$2("div", null, "此操作将清空插件「" + _toDisplayString$2(resetDialog.pluginName) + "」的所有每日下载数据，包括：", 1),
-                    _cache[21] || (_cache[21] = _createElementVNode$2("ul", { class: "mt-2" }, [
+                    _cache[22] || (_cache[22] = _createElementVNode$2("ul", { class: "mt-2" }, [
                       _createElementVNode$2("li", null, "所有历史热力图数据"),
                       _createElementVNode$2("li", null, "活跃天数统计"),
                       _createElementVNode$2("li", null, "最高单日下载记录"),
@@ -1153,19 +1188,19 @@ return (_ctx, _cache) => {
                     ], -1))
                   ]),
                   _: 1,
-                  __: [20,21]
+                  __: [21,22]
                 }),
                 _createElementVNode$2("div", _hoisted_30$1, [
                   _createTextVNode$2(" 重置后将以当前总下载量（" + _toDisplayString$2(resetDialog.currentDownloads?.toLocaleString()) + "）作为新的基准， ", 1),
-                  _cache[22] || (_cache[22] = _createElementVNode$2("strong", null, "立即开始重新记录增量数据", -1)),
-                  _cache[23] || (_cache[23] = _createTextVNode$2("。 "))
+                  _cache[23] || (_cache[23] = _createElementVNode$2("strong", null, "立即开始重新记录增量数据", -1)),
+                  _cache[24] || (_cache[24] = _createTextVNode$2("。 "))
                 ]),
-                _cache[24] || (_cache[24] = _createElementVNode$2("div", { class: "text-body-2 mt-2 text-error" }, [
+                _cache[25] || (_cache[25] = _createElementVNode$2("div", { class: "text-body-2 mt-2 text-error" }, [
                   _createElementVNode$2("strong", null, "此操作不可撤销，请谨慎操作！")
                 ], -1))
               ]),
               _: 1,
-              __: [24]
+              __: [25]
             }),
             _createVNode$2(_component_v_card_actions, { class: "pa-4" }, {
               default: _withCtx$2(() => [
@@ -1177,16 +1212,16 @@ return (_ctx, _cache) => {
                 }, {
                   default: _withCtx$2(() => [
                     _createVNode$2(_component_v_icon, { start: "" }, {
-                      default: _withCtx$2(() => _cache[25] || (_cache[25] = [
+                      default: _withCtx$2(() => _cache[26] || (_cache[26] = [
                         _createTextVNode$2("mdi-close")
                       ])),
                       _: 1,
-                      __: [25]
+                      __: [26]
                     }),
-                    _cache[26] || (_cache[26] = _createTextVNode$2(" 取消 "))
+                    _cache[27] || (_cache[27] = _createTextVNode$2(" 取消 "))
                   ]),
                   _: 1,
-                  __: [26]
+                  __: [27]
                 }, 8, ["disabled"]),
                 _createVNode$2(_component_v_btn, {
                   color: "warning",
@@ -1195,11 +1230,11 @@ return (_ctx, _cache) => {
                   loading: resetDialog.loading,
                   "prepend-icon": "mdi-refresh"
                 }, {
-                  default: _withCtx$2(() => _cache[27] || (_cache[27] = [
+                  default: _withCtx$2(() => _cache[28] || (_cache[28] = [
                     _createTextVNode$2(" 确认重置数据 ")
                   ])),
                   _: 1,
-                  __: [27]
+                  __: [28]
                 }, 8, ["loading"])
               ]),
               _: 1
@@ -1222,11 +1257,11 @@ return (_ctx, _cache) => {
           variant: "text",
           onClick: _cache[2] || (_cache[2] = $event => (snackbar.show = false))
         }, {
-          default: _withCtx$2(() => _cache[28] || (_cache[28] = [
+          default: _withCtx$2(() => _cache[29] || (_cache[29] = [
             _createTextVNode$2(" 关闭 ")
           ])),
           _: 1,
-          __: [28]
+          __: [29]
         })
       ]),
       default: _withCtx$2(() => [
@@ -1239,7 +1274,7 @@ return (_ctx, _cache) => {
 }
 
 };
-const GitHubHeatmap = /*#__PURE__*/_export_sfc(_sfc_main$2, [['__scopeId',"data-v-f7f3202c"]]);
+const GitHubHeatmap = /*#__PURE__*/_export_sfc(_sfc_main$2, [['__scopeId',"data-v-ef1cc038"]]);
 
 const {toDisplayString:_toDisplayString$1,createTextVNode:_createTextVNode$1,resolveComponent:_resolveComponent$1,withCtx:_withCtx$1,createVNode:_createVNode$1,createElementVNode:_createElementVNode$1,mergeProps:_mergeProps$1,renderList:_renderList$1,Fragment:_Fragment$1,openBlock:_openBlock$1,createElementBlock:_createElementBlock$1,createBlock:_createBlock$1,createCommentVNode:_createCommentVNode$1,normalizeClass:_normalizeClass,normalizeStyle:_normalizeStyle,Teleport:_Teleport} = await importShared('vue');
 
@@ -1325,6 +1360,12 @@ const timeRange = ref$1('30');
 const selectedYear = ref$1(new Date().getFullYear());
 const availableYears = ref$1([new Date().getFullYear()]);
 const pluginDetailData = ref$1(null);
+const pluginIconSrc = computed$1(() =>
+  resolvePluginIconUrl(
+    props.plugin.icon || props.plugin.plugin_icon || pluginDetailData.value?.plugin_icon,
+    props.api
+  )
+);
 const windowWidth = ref$1(window.innerWidth);
 
 // Tooltip state
@@ -1807,10 +1848,10 @@ return (_ctx, _cache) => {
                       style: {"border":"1px solid rgba(0,0,0,0.06)","background":"white"}
                     }, {
                       default: _withCtx$1(() => [
-                        (__props.plugin.icon || __props.plugin.plugin_icon || pluginDetailData.value?.plugin_icon)
+                        (pluginIconSrc.value)
                           ? (_openBlock$1(), _createBlock$1(_component_v_img, {
                               key: 0,
-                              src: __props.plugin.icon || __props.plugin.plugin_icon || pluginDetailData.value?.plugin_icon
+                              src: pluginIconSrc.value
                             }, {
                               placeholder: _withCtx$1(() => [
                                 _createVNode$1(_component_v_icon, {
@@ -1824,6 +1865,18 @@ return (_ctx, _cache) => {
                                   __: [13]
                                 })
                               ]),
+                              error: _withCtx$1(() => [
+                                _createVNode$1(_component_v_icon, {
+                                  size: "24",
+                                  color: "primary"
+                                }, {
+                                  default: _withCtx$1(() => _cache[14] || (_cache[14] = [
+                                    _createTextVNode$1("mdi-puzzle-outline")
+                                  ])),
+                                  _: 1,
+                                  __: [14]
+                                })
+                              ]),
                               _: 1
                             }, 8, ["src"]))
                           : (_openBlock$1(), _createBlock$1(_component_v_icon, {
@@ -1831,11 +1884,11 @@ return (_ctx, _cache) => {
                               size: "24",
                               color: "primary"
                             }, {
-                              default: _withCtx$1(() => _cache[14] || (_cache[14] = [
+                              default: _withCtx$1(() => _cache[15] || (_cache[15] = [
                                 _createTextVNode$1("mdi-puzzle-outline")
                               ])),
                               _: 1,
-                              __: [14]
+                              __: [15]
                             }))
                       ]),
                       _: 1
@@ -1857,29 +1910,29 @@ return (_ctx, _cache) => {
                     loading: resetting.value,
                     class: "custom-reset-btn d-none d-sm-flex"
                   }, {
-                    default: _withCtx$1(() => _cache[15] || (_cache[15] = [
+                    default: _withCtx$1(() => _cache[16] || (_cache[16] = [
                       _createTextVNode$1(" 重置数据 ")
                     ])),
                     _: 1,
-                    __: [15]
+                    __: [16]
                   }, 8, ["loading"])
                 ]),
                 _createElementVNode$1("div", _hoisted_14$1, [
                   _createElementVNode$1("div", _hoisted_15$1, [
                     _createElementVNode$1("div", _hoisted_16$1, _toDisplayString$1((pluginDetailData.value?.current_downloads || __props.plugin.downloads || 0).toLocaleString()), 1),
-                    _cache[16] || (_cache[16] = _createElementVNode$1("div", { class: "stats-label" }, "总下载量", -1))
+                    _cache[17] || (_cache[17] = _createElementVNode$1("div", { class: "stats-label" }, "总下载量", -1))
                   ]),
                   _createElementVNode$1("div", _hoisted_17$1, [
                     _createElementVNode$1("div", _hoisted_18$1, _toDisplayString$1(activeDays.value), 1),
-                    _cache[17] || (_cache[17] = _createElementVNode$1("div", { class: "stats-label" }, "活跃天数", -1))
+                    _cache[18] || (_cache[18] = _createElementVNode$1("div", { class: "stats-label" }, "活跃天数", -1))
                   ]),
                   _createElementVNode$1("div", _hoisted_19$1, [
                     _createElementVNode$1("div", _hoisted_20$1, "+" + _toDisplayString$1(maxDayIncrement.value), 1),
-                    _cache[18] || (_cache[18] = _createElementVNode$1("div", { class: "stats-label" }, "最高单日新增", -1))
+                    _cache[19] || (_cache[19] = _createElementVNode$1("div", { class: "stats-label" }, "最高单日新增", -1))
                   ]),
                   _createElementVNode$1("div", _hoisted_21$1, [
                     _createElementVNode$1("div", _hoisted_22$1, _toDisplayString$1(currentStreak.value) + " 天", 1),
-                    _cache[19] || (_cache[19] = _createElementVNode$1("div", { class: "stats-label" }, "连续增长天数", -1))
+                    _cache[20] || (_cache[20] = _createElementVNode$1("div", { class: "stats-label" }, "连续增长天数", -1))
                   ])
                 ]),
                 _createElementVNode$1("div", _hoisted_23$1, [
@@ -1935,16 +1988,16 @@ return (_ctx, _cache) => {
                     color: "warning",
                     class: "mr-2"
                   }, {
-                    default: _withCtx$1(() => _cache[20] || (_cache[20] = [
+                    default: _withCtx$1(() => _cache[21] || (_cache[21] = [
                       _createTextVNode$1("mdi-alert-circle")
                     ])),
                     _: 1,
-                    __: [20]
+                    __: [21]
                   }),
-                  _cache[21] || (_cache[21] = _createTextVNode$1(" 确认要重置该插件数据吗？ "))
+                  _cache[22] || (_cache[22] = _createTextVNode$1(" 确认要重置该插件数据吗？ "))
                 ]),
                 _: 1,
-                __: [21]
+                __: [22]
               }),
               _createVNode$1(_component_v_card_text, { class: "text-body-2 pt-2" }, {
                 default: _withCtx$1(() => [
@@ -1960,11 +2013,11 @@ return (_ctx, _cache) => {
                     variant: "outlined",
                     onClick: _cache[6] || (_cache[6] = $event => (showResetConfirm.value = false))
                   }, {
-                    default: _withCtx$1(() => _cache[22] || (_cache[22] = [
+                    default: _withCtx$1(() => _cache[23] || (_cache[23] = [
                       _createTextVNode$1("取消")
                     ])),
                     _: 1,
-                    __: [22]
+                    __: [23]
                   }),
                   _createVNode$1(_component_v_btn, {
                     size: "small",
@@ -1973,11 +2026,11 @@ return (_ctx, _cache) => {
                     onClick: resetPluginData,
                     loading: resetting.value
                   }, {
-                    default: _withCtx$1(() => _cache[23] || (_cache[23] = [
+                    default: _withCtx$1(() => _cache[24] || (_cache[24] = [
                       _createTextVNode$1("确认重置")
                     ])),
                     _: 1,
-                    __: [23]
+                    __: [24]
                   }, 8, ["loading"])
                 ]),
                 _: 1
@@ -1995,7 +2048,7 @@ return (_ctx, _cache) => {
 }
 
 };
-const PluginDetail = /*#__PURE__*/_export_sfc(_sfc_main$1, [['__scopeId',"data-v-08ec4ee4"]]);
+const PluginDetail = /*#__PURE__*/_export_sfc(_sfc_main$1, [['__scopeId',"data-v-bb4d9514"]]);
 
 const {createTextVNode:_createTextVNode,resolveComponent:_resolveComponent,withCtx:_withCtx,createVNode:_createVNode,createElementVNode:_createElementVNode,openBlock:_openBlock,createElementBlock:_createElementBlock,createCommentVNode:_createCommentVNode,toDisplayString:_toDisplayString,createBlock:_createBlock,mergeProps:_mergeProps,renderList:_renderList,Fragment:_Fragment} = await importShared('vue');
 
@@ -2623,9 +2676,10 @@ return (_ctx, _cache) => {
                                   return (_openBlock(), _createBlock(PluginListItem, {
                                     key: plugin.plugin_id || plugin.id,
                                     plugin: plugin,
+                                    api: __props.api,
                                     "is-active": selectedPlugin.value && (selectedPlugin.value.id || selectedPlugin.value.plugin_id) === (plugin.id || plugin.plugin_id),
                                     onClick: $event => (selectPlugin(plugin))
-                                  }, null, 8, ["plugin", "is-active", "onClick"]))
+                                  }, null, 8, ["plugin", "api", "is-active", "onClick"]))
                                 }), 128))
                               ]))
                         ]),
@@ -2678,6 +2732,6 @@ return (_ctx, _cache) => {
 }
 
 };
-const Page = /*#__PURE__*/_export_sfc(_sfc_main, [['__scopeId',"data-v-89dc626e"]]);
+const Page = /*#__PURE__*/_export_sfc(_sfc_main, [['__scopeId',"data-v-b89e067c"]]);
 
 export { Page as default };

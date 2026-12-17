@@ -6,8 +6,13 @@
   >
     <!-- Left: Avatar -->
     <v-avatar size="36" class="plugin-avatar">
-      <v-img :src="plugin.plugin_icon || plugin.icon" v-if="plugin.plugin_icon || plugin.icon">
+      <v-img :src="pluginIconSrc" v-if="pluginIconSrc">
         <template v-slot:placeholder>
+          <div class="avatar-placeholder">
+            <v-icon color="primary" size="20">mdi-puzzle-outline</v-icon>
+          </div>
+        </template>
+        <template v-slot:error>
           <div class="avatar-placeholder">
             <v-icon color="primary" size="20">mdi-puzzle-outline</v-icon>
           </div>
@@ -47,18 +52,28 @@
 </template>
 
 <script setup>
+import { computed } from 'vue'
 import ProgressBar from './ProgressBar.vue'
+import { resolvePluginIconUrl } from '../utils/iconUrl'
 
 const props = defineProps({
   plugin: {
     type: Object,
     required: true
   },
+  api: {
+    type: Object,
+    default: null
+  },
   isActive: {
     type: Boolean,
     default: false
   }
 })
+
+const pluginIconSrc = computed(() =>
+  resolvePluginIconUrl(props.plugin.plugin_icon || props.plugin.icon, props.api)
+)
 
 defineEmits(['click'])
 </script>

@@ -6,6 +6,7 @@ import time
 import threading
 from datetime import datetime, timedelta
 from typing import Dict, List, Any, Optional, Tuple
+from urllib.parse import quote, urlsplit
 
 from apscheduler.triggers.cron import CronTrigger
 from app.plugins import _PluginBase
@@ -53,7 +54,7 @@ class PluginHeatMonitor(_PluginBase, MCPDecoratorMixin):
     plugin_name = "插件热度监控"
     plugin_desc = "监控已安装的下载量热度，支持日历热力图可视化"
     plugin_icon = "https://raw.githubusercontent.com/DzAvril/MoviePilot-Plugins/main/icons/heatmonitor.png"
-    plugin_version = "1.8.2"
+    plugin_version = "1.8.3"
     plugin_author = "DzAvril"
     author_url = "https://github.com/DzAvril"
     plugin_config_prefix = "pluginheatmonitor_"
@@ -245,7 +246,7 @@ class PluginHeatMonitor(_PluginBase, MCPDecoratorMixin):
                 icon = self._get_plugin_icon_url(plugin)
                 return name, icon
 
-        return plugin_id, "mdi-puzzle"
+        return plugin_id, ""
 
     def _get_plugin_desc(self, plugin_id: str) -> str:
         """获取插件描述"""
@@ -257,15 +258,44 @@ class PluginHeatMonitor(_PluginBase, MCPDecoratorMixin):
 
         return ""
 
-    def _get_plugin_icon_url(self, plugin) -> str:
-        """获取插件图标URL"""
-        if not plugin.plugin_icon:
-            return "mdi-puzzle"
+    @staticmethod
+    def _is_image_proxy_url(image_url: str) -> bool:
+        """判断是否已是宿主图片代理地址，避免重复包裹与双重编码。"""
+        parsed = urlsplit(str(image_url or "").strip())
+        path = parsed.path.rstrip("/").lower()
+        return path.endswith("/system/img/0") or path.endswith("/system/img/1") or path in {
+            "system/img/0",
+            "system/img/1",
+        }
 
-        if plugin.plugin_icon.startswith('http'):
-            return plugin.plugin_icon
-        else:
-            return f"./plugin_icon/{plugin.plugin_icon}"
+    @classmethod
+    def _to_image_proxy_url(cls, image_url: str) -> str:
+        """将外链图片改写为宿主同源图片代理地址（服务端走系统代理与缓存）。"""
+        url = str(image_url or "").strip()
+        if not url:
+            return ""
+        if cls._is_image_proxy_url(url):
+            return url
+        if urlsplit(url).scheme.lower() not in ("http", "https"):
+            return url
+        try:
+            encoded_url = quote(url, safe="")
+        except Exception:
+            return url
+        return f"api/v1/system/img/1?imgurl={encoded_url}&cache=true"
+
+    def _get_plugin_icon_url(self, plugin) -> str:
+        """获取插件图标URL；无图标或 MDI 图标名返回空串由前端回退默认图标。"""
+        raw_icon = str(getattr(plugin, "plugin_icon", "") or "").strip()
+        if not raw_icon or raw_icon.lower().startswith("mdi-"):
+            return ""
+        if self._is_image_proxy_url(raw_icon):
+            return raw_icon
+        if raw_icon.startswith(("./plugin_icon/", "/plugin_icon/")):
+            return raw_icon
+        if urlsplit(raw_icon).scheme.lower() in ("http", "https"):
+            return self._to_image_proxy_url(raw_icon)
+        return f"./plugin_icon/{raw_icon}"
 
     def get_state(self) -> bool:
         """获取插件状态"""
