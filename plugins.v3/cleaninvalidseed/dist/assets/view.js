@@ -1,5 +1,6 @@
 const PLUGIN_ICON = `/api/v1/system/img/1?imgurl=${encodeURIComponent('https://raw.githubusercontent.com/DzAvril/MoviePilot-Plugins/a06b2f2a7916a9e492fdf5b0a25e30a38ca28127/icons/CleanInvalidSeed-3.0.2.png')}&cache=true`;
 const STATUS = {healthy: '正常', candidate: '待复核', protected: '已保护', warning: '需检查', unknown: '信息不足', processed: '已处理'};
+const DATA_STATUS = {present: '本地数据正常', missing: '数据缺失', partial: '部分数据缺失', unverified: '数据无法验证'};
 const ACTION = {tag: '标记选中任务', remove: '移除任务并保留文件', quarantine: '移入回收区', restore: '恢复原位'};
 const RESULT = {success: '已确认', skipped: '已跳过', uncertain: '需核对', intent: '待核对'};
 const DEFAULTS = {enabled: false, cron: '0 3 * * *', action: 'preview', downloaders: [], notify: false,
@@ -126,9 +127,10 @@ export function createPage(Vue) {
         h('input', {type: 'checkbox', 'aria-label': `选择 ${row.name}`, 'aria-describedby': [planBlock.value && 'cis-plan-block', !row.ready && `cis-row-block-${row.id}`].filter(Boolean).join(' ') || undefined,
           title: [planBlock.value, rowBlock(row)].filter(Boolean).join(' '), checked: selected.value.includes(row.id), disabled: !row.ready || !!planBlock.value || acting.value, onChange: () => toggle(row.id)}),
         h('div', {class: 'cis-row-icon'}, icon(row.kind === 'file' ? 'folder' : 'shield', 20)),
-        h('div', {class: 'cis-row-body'}, [h('div', {class: 'cis-row-title'}, [h('strong', row.name), badge(STATUS[row.status], row.status), row.ready && badge('可处理', 'ready')]),
+        h('div', {class: 'cis-row-body'}, [h('div', {class: 'cis-row-title'}, [h('strong', row.name), badge(STATUS[row.status], row.status), row.kind === 'torrent' && (row.data_status === 'missing' || row.data_status === 'partial') && badge(DATA_STATUS[row.data_status], 'warning'), row.ready && badge('可处理', 'ready')]),
           h('p', {class: 'cis-reason'}, row.reason), !row.ready && h('p', {class: 'cis-row-block', id: `cis-row-block-${row.id}`}, `暂不可选 · ${rowBlock(row)}`), h('div', {class: 'cis-meta'}, [row.service || '源文件', ' · ', formatBytes(row.size),
             row.kind === 'torrent' && ` · ${row.client === 'transmission' ? 'Transmission' : 'qBittorrent'}${row.category ? ` · ${row.category}` : ''}`,
+            row.kind === 'torrent' && row.data_status && ` · ${DATA_STATUS[row.data_status] || '数据无法验证'}`,
             row.observations && ` · 已观察 ${row.observations} 次`]),
           row.path && h('code', {class: 'cis-path'}, row.path),
           row.trackers?.length > 0 && h('details', [h('summary', 'Tracker 证据'), ...row.trackers.map(t => h('p', {class: 'cis-evidence'}, [h('strong', t.host), ` · ${t.healthy ? '成功' : t.detail || '暂无成功记录'}`]))])])]);
@@ -156,6 +158,7 @@ export function createPage(Vue) {
           h('div', {class: 'cis-overview'}, [['candidate', '待复核', '持续复核后才可处理'], ['warning', '需检查', '网络或账号问题，保留任务'], ['protected', '已保护', '命中保护条件，保留任务'], ['ready', '可处理', '已满足复核与观察条件']].map(([key, title, detail]) => h('button', {type: 'button', class: `cis-stat ${status.value === key ? 'cis-stat-active' : ''}`, onClick: () => {tab.value = 'review'; status.value = key;}}, [h('span', title), h('strong', key === 'ready' ? (data.value.report.rows || []).filter(r => r.ready).length : data.value.counts[key] || 0), h('small', detail)]))),
           h('div', {class: 'cis-context'}, [badge({preview: '定时仅预览', tag: '定时标记任务', remove: '定时移除任务 · 保留文件'}[data.value.config.action] || '仅预览'), h('span', `上次检测 ${date(data.value.report.at)}`), data.value.report.services?.map(s => h('span', `${s.name} ${s.count} 项`)), data.value.busy && badge('正在读取最新状态', 'warning')]),
           data.value.config_error && h('div', {class: 'cis-alert cis-alert-error', role: 'alert'}, data.value.config_error),
+          data.value.migration_notice && h('div', {class: 'cis-alert cis-alert-warning', role: 'status'}, data.value.migration_notice),
           (data.value.last_error?.at || 0) > (data.value.report.at || 0) && h('div', {class: 'cis-alert cis-alert-error', role: 'alert'}, data.value.last_error.message),
           data.value.report.warnings?.map(text => h('div', {class: 'cis-alert cis-alert-warning'}, text)),
           h('div', {class: 'cis-tabs', role: 'tablist', 'aria-label': '复核工作台'}, [['review', '检测结果'], ['history', '操作记录'], ['trash', `回收区 ${data.value.trash.length}`]].map(([key, label]) => h('button', {type: 'button', role: 'tab', 'aria-selected': tab.value === key, class: tab.value === key ? 'cis-tab-active' : '', onClick: () => {tab.value = key;}}, label))),
@@ -184,13 +187,18 @@ export function createConfig(Vue) {
         label: String(initial.label || DEFAULTS.label),
         file_min_age_days: initial.file_min_age_days ?? Math.max(1, Number(initial.min_seeding_days ?? DEFAULTS.min_seeding_days))});
       const choices = ref([]), error = ref(''), advanced = ref(false), loading = ref(false);
-      onMounted(async () => {emit('layout', {maxWidth: '860px'}); loading.value = true; try {const result = unwrap(await props.api.get(`plugin/${props.pluginId}/page_status`)); choices.value = result.downloaders || [];} catch {error.value = '下载器列表暂时无法读取，请关闭后重试。';} finally {loading.value = false;}});
+      const legacyNotice = props.initialConfig && !('action' in props.initialConfig) && (props.initialConfig.delete_invalid_torrents === true || props.initialConfig.label_only === true)
+        ? '检测到旧版自动清理开关，升级到 3.0 后已安全回退为「仅预览」；如需定时标记或移除失效任务，请在下方重新选择「定时处理方式」并保存。'
+        : '';
+      const migrationNotice = ref(legacyNotice);
+      onMounted(async () => {emit('layout', {maxWidth: '860px'}); loading.value = true; try {const result = unwrap(await props.api.get(`plugin/${props.pluginId}/page_status`)); choices.value = result.downloaders || []; if (result.migration_notice) migrationNotice.value = result.migration_notice;} catch {error.value = '下载器列表暂时无法读取，请关闭后重试。';} finally {loading.value = false;}});
       const toggle = (key, title, detail) => h('label', {class: 'cis-toggle'}, [h('div', [h('strong', title), h('p', detail)]), h('input', {type: 'checkbox', role: 'switch', 'aria-label': title, checked: config[key], onChange: e => {config[key] = e.target.checked;}})]);
       const field = (key, label, attrs = {}, hint = '') => h('label', {class: 'cis-field'}, [h('span', label), h('input', {...attrs, value: config[key], onInput: e => {config[key] = e.target.value;}}), hint && h('small', hint)]);
       const area = (key, label, hint = '', rows = 3) => h('label', {class: 'cis-field'}, [h('span', label), h('textarea', {rows, value: config[key], onInput: e => {config[key] = e.target.value;}}), hint && h('small', hint)]);
       const save = () => {error.value = validateConfig(config); if (error.value) return; const payload = {...config}; for (const key of ['confirmations', 'grace_hours', 'min_seeding_days', 'file_min_age_days', 'max_actions']) payload[key] = Number(payload[key]); emit('save', payload);};
       return () => h('form', {class: 'cis-root cis-config', onSubmit: e => {e.preventDefault(); save();}}, [
         header('做种复核设置', '先积累证据，再决定如何处理', [button('取消', () => emit('close'))]),
+        migrationNotice.value && h('div', {class: 'cis-alert cis-alert-warning', role: 'status'}, migrationNotice.value),
         section('运行方式', '页面上的「只读检测」始终只预览；以下模式仅用于定时任务。', [
           toggle('enabled', '启用定时复核', '按设定周期读取下载器，积累持续观察记录'),
           h('div', {class: 'cis-form-grid'}, [h('label', {class: 'cis-field'}, [h('span', '定时处理方式'), select('定时处理方式', config.action, [['preview', '只预览 · 推荐'], ['tag', '标记已确认的失效任务'], ['remove', '移除已确认的任务 · 保留文件']], value => {config.action = value;})]), field('cron', '运行周期', {placeholder: '0 3 * * *'}, '五段 Cron，使用 MP 时区；默认每天 03:00')]),

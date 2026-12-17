@@ -213,3 +213,34 @@ test('read only button invokes only the scan route even with automatic removal c
   try {await button(fixture.render(), '只读检测').props.onClick(); assert.equal(fixture.calls.length, 1); assert.equal(fixture.calls[0].path, 'plugin/CleanInvalidSeed/page_scan');}
   finally {fixture.close();}
 });
+
+test('migration notice and missing data badge surface clearly without enabling selection', async () => {
+  const treeText = node => {
+    if (!node) return '';
+    if (typeof node === 'string' || typeof node === 'number') return String(node);
+    if (Array.isArray(node)) return node.map(treeText).join(' ');
+    return treeText(node.children);
+  };
+  const fixture = await pageFixture({
+    migration_notice: '检测到旧版自动清理开关，升级到 3.0 后已安全回退为「仅预览」',
+    report: {
+      rows: [{
+        id: 'missing1', kind: 'torrent', name: 'MissingMovie', service: 'TR', client: 'transmission',
+        size: 4096, status: 'warning', data_status: 'missing', ready: false,
+        reason: 'Tracker 正常／数据缺失：映射目录中未找到任务文件，保留任务等待人工核查',
+      }],
+    },
+    counts: {warning: 1},
+  });
+  try {
+    const rendered = fixture.render();
+    assert.match(treeText(rendered), /已安全回退为「仅预览」/);
+    // Switch filter to warning to inspect the missing data row
+    const selects = all(rendered, n => n.type === 'select');
+    selects[0].props.onChange({target: {value: 'warning'}});
+    const updated = fixture.render();
+    assert.match(treeText(updated), /数据缺失/);
+    assert.match(treeText(updated), /Tracker 正常／数据缺失/);
+    assert.equal(all(updated, n => n.props.type === 'checkbox')[0].props.disabled, true);
+  } finally {fixture.close();}
+});
