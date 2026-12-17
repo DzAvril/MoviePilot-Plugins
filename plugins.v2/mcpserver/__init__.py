@@ -661,7 +661,7 @@ class MCPServer(_PluginBase, metaclass=SingletonClass):
     plugin_name = "MCP Server"
     plugin_desc = "使用MCP客户端通过大模型来操作MoviePilot"
     plugin_icon = "https://raw.githubusercontent.com/DzAvril/MoviePilot-Plugins/main/icons/mcp.png"
-    plugin_version = "2.9"
+    plugin_version = "2.10"
     plugin_author = "DzAvril"
     author_url = "https://github.com/DzAvril"
     plugin_config_prefix = "mcpserver_"
@@ -677,7 +677,7 @@ class MCPServer(_PluginBase, metaclass=SingletonClass):
         "health_check_interval": 3,
         "max_startup_time": 60,
         "venv_dir": "venv",
-        "dependencies": ["mcp[cli]"],
+        "dependencies": ["mcp[cli]>=1.0.0,<2.0.0"],
         "auto_restart": True,
         "restart_delay": 5,
         "auth_token": "",
@@ -812,6 +812,38 @@ class MCPServer(_PluginBase, metaclass=SingletonClass):
                 self._process_manager.stop_server()
             return
 
+    @staticmethod
+    def _normalize_dependencies(dependencies: list) -> list:
+        """为未锁定主版本的 mcp 依赖补充 <2.0.0 约束，避免误装不兼容的 mcp v2。"""
+        normalized = []
+        for dep in dependencies or ["mcp[cli]>=1.0.0,<2.0.0"]:
+            text = str(dep).strip()
+            if text in {"mcp", "mcp[cli]"}:
+                normalized.append(f"{text}>=1.0.0,<2.0.0")
+            else:
+                normalized.append(text)
+        return normalized
+
+    def _is_mcp_dependency_compatible(self) -> bool:
+        """检查虚拟环境中的 mcp SDK 是否提供低级 Server.call_tool 装饰器契约（v1.x）。"""
+        check_cmd = [
+            str(self._python_bin),
+            "-c",
+            "from mcp.server.lowlevel import Server; assert hasattr(Server, 'call_tool')",
+        ]
+        try:
+            result = subprocess.run(
+                check_cmd,
+                cwd=str(self._plugin_dir),
+                capture_output=True,
+                text=True,
+                timeout=15,
+            )
+            return result.returncode == 0
+        except Exception as e:
+            logger.warning(f"检测虚拟环境 mcp 兼容性失败: {str(e)}")
+            return False
+
     def _ensure_venv(self) -> bool:
         """确保虚拟环境存在并安装了所需依赖"""
         try:
@@ -828,9 +860,14 @@ class MCPServer(_PluginBase, metaclass=SingletonClass):
                 logger.info("虚拟环境创建成功")
 
                 # 安装依赖
-                self._install_dependencies()
+                return self._install_dependencies()
             else:
                 logger.info(f"虚拟环境已存在: {self._venv_path}")
+                if not self._is_mcp_dependency_compatible():
+                    logger.warning(
+                        "检测到虚拟环境中的 mcp 版本不兼容（缺少 Server.call_tool），尝试重新安装 mcp v1 兼容版本"
+                    )
+                    return self._install_dependencies()
 
             return True
 
@@ -842,7 +879,7 @@ class MCPServer(_PluginBase, metaclass=SingletonClass):
     def _install_dependencies(self) -> bool:
         """安装依赖包"""
         try:
-            deps = self._config["dependencies"]
+            deps = self._normalize_dependencies(self._config.get("dependencies"))
             deps_str = " ".join(f"'{dep}'" for dep in deps)
             logger.info(f"正在安装依赖: {deps_str}")
 
@@ -858,7 +895,7 @@ class MCPServer(_PluginBase, metaclass=SingletonClass):
             ]
 
             # 添加依赖
-            for dep in self._config["dependencies"]:
+            for dep in deps:
                 install_cmd.append(dep)
 
             logger.info(f"执行安装命令: {' '.join(install_cmd)}")

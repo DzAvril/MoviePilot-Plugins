@@ -38,15 +38,14 @@ def _start_plugin_tool_monitor(tool_manager):
     """启动插件工具监控线程"""
     import threading
     import time
-    import json
-    import os
     import logging
 
     logger = logging.getLogger(__name__)
 
     def monitor_plugin_tools():
         """监控插件工具文件变化"""
-        tools_file = os.path.join(os.path.dirname(__file__), "plugin_tools.json")
+        plugin_dir = os.path.dirname(__file__)
+        tools_file = os.path.join(plugin_dir, "plugin_tools.json")
         last_modified = 0
 
         while True:
@@ -60,9 +59,8 @@ def _start_plugin_tool_monitor(tool_manager):
                         # 读取工具文件
                         try:
                             # 导入安全文件操作工具
-                            import sys
-                            import os
-                            sys.path.append(os.path.dirname(__file__))
+                            if plugin_dir not in sys.path:
+                                sys.path.append(plugin_dir)
                             from utils.file_operations import safe_read_json
                             from pathlib import Path
 
@@ -90,15 +88,14 @@ def _start_plugin_prompt_monitor(prompt_manager):
     """启动插件提示监控线程"""
     import threading
     import time
-    import json
-    import os
     import logging
 
     logger = logging.getLogger(__name__)
 
     def monitor_plugin_prompts():
         """监控插件提示文件变化"""
-        prompts_file = os.path.join(os.path.dirname(__file__), "plugin_prompts.json")
+        plugin_dir = os.path.dirname(__file__)
+        prompts_file = os.path.join(plugin_dir, "plugin_prompts.json")
         last_modified = 0
 
         while True:
@@ -112,9 +109,8 @@ def _start_plugin_prompt_monitor(prompt_manager):
 
                         # 读取提示文件
                         # 导入安全文件操作工具
-                        import sys
-                        import os
-                        sys.path.append(os.path.dirname(__file__))
+                        if plugin_dir not in sys.path:
+                            sys.path.append(plugin_dir)
                         from utils.file_operations import safe_read_json
                         from pathlib import Path
 
