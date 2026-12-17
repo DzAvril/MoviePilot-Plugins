@@ -45,7 +45,7 @@ class QQMusicPlaylistSync(_PluginBase):
     plugin_name = "音乐歌单同步"
     plugin_desc = "持续同步 QQ 与网易云歌单，整专下载做种、仅歌单歌曲入库，支持到期清理未入库歌曲。"
     plugin_icon = "https://raw.githubusercontent.com/DzAvril/MoviePilot-Plugins/main/icons/MusicPlaylistSync-1.7.1.png"
-    plugin_version = "1.11.0"
+    plugin_version = "1.11.1"
     plugin_author = "DzAvril"
     author_url = "https://github.com/DzAvril"
     plugin_config_prefix = "qqmusicplaylistsync_"
@@ -93,8 +93,8 @@ class QQMusicPlaylistSync(_PluginBase):
         self._adapter_error = ""
         try:
             self._adapter.install()
-        except Exception:
-            self._adapter_error = "MP 选曲接口不兼容，歌单歌曲下载已保护性暂停"
+        except Exception as error:
+            self._adapter_error = str(error) if isinstance(error, SelectionError) else "MP 选曲接口不兼容，歌单歌曲下载已保护性暂停"
             logger.error(self._adapter_error)
 
     def _owns_media(self, media):
@@ -216,8 +216,11 @@ class QQMusicPlaylistSync(_PluginBase):
                 "error": error or ("MP 尚未配置匹配的音乐库目录" if not library else "")}
 
     def _submit_selected(self, owner, *, prepared, context, episodes, channel, source, downloader,
-                         userid, username, label, custom_words, governance):
+                         userid, username, label, custom_words, governance,
+                         user_specified=False, task_hashes=None):
         """在原生副作用边界内选曲；原生结算仍负责下载记录、通知和订阅完成。"""
+        from contextlib import nullcontext
+        import inspect
         from app.application.torrent.download import TorrentHelper
         from app.sdk.config import settings
 
@@ -227,11 +230,21 @@ class QQMusicPlaylistSync(_PluginBase):
         managed = False
         actual_downloader = None
         try:
-            # 本插件配置优先；留空时按当前 MP 音乐默认值、站点和系统默认解析。
-            # 旧订阅里曾写入的固定下载器不阻止后续跟随 MP 设置。
-            actual_downloader = self._download_options()["downloader"] or prepared.site_downloader or self._default_downloader()
+            # 手动指定资源时优先尊重显式选择的下载器；自动订阅沿用插件配置优先，
+            # 留空时按当前 MP 音乐默认值、站点和系统默认解析。
+            if user_specified:
+                actual_downloader = (
+                    downloader or prepared.site_downloader
+                    or self._download_options()["downloader"] or self._default_downloader()
+                )
+            else:
+                actual_downloader = self._download_options()["downloader"] or prepared.site_downloader or self._default_downloader()
             if self._adapter_error or owner._subscription_download_cancelled(governance):
                 raise SelectionError("QQ 选曲下载已取消，任务未启动")
+            if hasattr(context, "subscription_download"):
+                context.subscription_download = None
+            if governance and getattr(governance, "prepare_submission", None):
+                governance.prepare_submission(context)
             # 原生准备阶段已解析目录、分类子目录并校验保存位置，沿用该结果。
             if not Path(prepared.download_dir).is_absolute() or ".." in Path(prepared.download_dir).parts:
                 raise SelectionError("QQ 选曲下载需要本地绝对目录，任务未启动")
@@ -245,16 +258,29 @@ class QQMusicPlaylistSync(_PluginBase):
             torrent_hash = TorrentHelper.get_torrent_hash(prepared.torrent_content)
             if not torrent_hash:
                 raise SelectionError("无法核验种子身份，任务未启动")
+            resolved_hashes = frozenset(
+                {str(item).lower() for item in (task_hashes or ()) if item} | {str(torrent_hash).lower()}
+            )
+            try:
+                from app.runtime.locks import downloader_task_locks
+                task_lock = downloader_task_locks.hold(resolved_hashes)
+            except Exception:
+                task_lock = nullcontext()
             service = self._download_service(actual_downloader)
             server, module = service.instance, service.module
             normalized_dir = module.normalize_path(prepared.download_dir, actual_downloader)
-            # 串行保护同一专辑并发命中，避免歌曲 A 与 B 的勾选结果互相覆盖。
-            with self._selection_lock:
+            # 串行保护同一专辑并发命中，并在宿主支持时与任务锁互斥。
+            with task_lock, self._selection_lock:
+                if self._stop.is_set() or owner._subscription_download_cancelled(governance):
+                    raise SelectionError("QQ 选曲下载已取消，任务未启动")
                 registry = self.get_data("selected_downloads") or {}
                 entry = registry.get(torrent_hash)
                 if entry and entry.get("downloader") != actual_downloader:
                     raise SelectionError("该种子已有其它下载器的歌单任务，未改变原任务")
                 existing = task_info(server, torrent_hash)
+                was_paused = bool(existing and str(existing.get("state", "")).casefold() in {
+                    "paused", "pauseddl", "pausedup", "stopped", "stoppeddl", "stoppedup"
+                })
                 if existing:
                     history = owner.download_history_repository.get_by_hash(torrent_hash)
                     owned = bool(entry and entry.get("downloader") == actual_downloader) or bool(
@@ -306,11 +332,29 @@ class QQMusicPlaylistSync(_PluginBase):
                          "at": time.time(), "phase": "verified", "error": ""}
                 registry[torrent_hash] = entry
                 self.save_data("selected_downloads", registry)
-                owner._settle_accepted_download(
+                settle_kwargs = dict(
                     prepared=replace(prepared, file_list=selected), context=context, episodes=episodes,
                     channel=channel, source=source, userid=userid, username=username, custom_words=custom_words,
                     actual_downloader=actual_downloader, download_hash=torrent_hash, layout=layout,
                 )
+                settle_params = inspect.signature(owner._settle_accepted_download).parameters
+                if "task_action" in settle_params:
+                    try:
+                        from app.schemas.download import DownloadTaskAction
+                        if not existing:
+                            task_action = DownloadTaskAction.CREATED
+                        elif set(selected) - previous:
+                            task_action = DownloadTaskAction.APPENDED
+                        elif user_specified and was_paused:
+                            task_action = DownloadTaskAction.RESUMED
+                        else:
+                            task_action = DownloadTaskAction.REUSED
+                        settle_kwargs["task_action"] = task_action
+                    except Exception:
+                        pass
+                if "downloader_scope" in settle_params and callable(getattr(owner, "_download_scope", None)):
+                    settle_kwargs["downloader_scope"] = owner._download_scope(actual_downloader, prepared.torrent)
+                owner._settle_accepted_download(**settle_kwargs)
                 if self._stop.is_set() or owner._subscription_download_cancelled(governance):
                     raise SelectionError("任务已暂停，选曲后下载被取消")
                 # 同一专辑后续补曲时，允许原生下载器监控再次整理新完成的文件。
@@ -822,6 +866,10 @@ class QQMusicPlaylistSync(_PluginBase):
 
     def _queue_search(self):
         """等同手动搜索：只提交歌单订阅，立即提升已有新订阅任务，不重复创建任务。"""
+        adapter_error = getattr(self, "_adapter_error", "")
+        if adapter_error:
+            logger.warning(f"QQ 歌单跳过立即搜索：{adapter_error}")
+            return 0
         chain = SubscribeChain()
         targets = []
         items = []
@@ -902,6 +950,12 @@ class QQMusicPlaylistSync(_PluginBase):
                     return {"success": False, **summary(self._state)}
                 if self._config.get("dry_run"):
                     return {"success": True, "dry_run": True, "partial_success": bool(playlist_errors), **summary(self._state)}
+                adapter_error = getattr(self, "_adapter_error", "")
+                if adapter_error:
+                    self._state["last_error"] = adapter_error
+                    self._save(self._state)
+                    logger.error(f"音乐歌单同步中止：{adapter_error}")
+                    return {"success": False, "message": adapter_error, **summary(self._state)}
                 needs_creation = any(item.get("present") and item["status"] in ("pending", "failed")
                                      and item.get("retry_at", 0) <= now for item in self._state["tracks"].values())
                 existing = self._existing() if needs_creation else {}
