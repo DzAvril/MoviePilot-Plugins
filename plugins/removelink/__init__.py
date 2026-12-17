@@ -6,7 +6,7 @@ import threading
 import time
 import traceback
 from pathlib import Path
-from typing import List, Tuple, Dict, Any
+from typing import List, Tuple, Dict, Any, Optional
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import NamedTuple
@@ -221,12 +221,8 @@ class FileMonitorHandler(FileSystemEventHandler):
         if event.is_directory:
             # 单独处理文件夹删除触发删除种子
             if self.sync._delete_torrents:
-                # 发送事件
                 logger.info(f"监测到删除文件夹：{file_path}")
-                # 文件夹删除发送 DownloadFileDeleted 事件
-                eventmanager.send_event(
-                    EventType.DownloadFileDeleted, {"src": str(file_path)}
-                )
+                self.sync._emit_torrent_delete_event(file_path, is_directory=True)
             return
         if file_path.suffix in [".!qB", ".part", ".mp"]:
             return
@@ -313,7 +309,7 @@ class RemoveLink(_PluginBase):
     # 插件图标
     plugin_icon = "Ombi_A.png"
     # 插件版本
-    plugin_version = "2.18"
+    plugin_version = "2.19"
     # 插件作者
     plugin_author = "DzAvril"
     # 作者主页
@@ -449,6 +445,11 @@ class RemoveLink(_PluginBase):
                 logger.info(f"延迟删除功能已启用，延迟时间: {self._delay_seconds} 秒")
             else:
                 logger.info("延迟删除功能已禁用，将使用立即删除模式")
+
+            if self._delete_torrents and self._has_torrent_delete_listener() is False:
+                logger.warning(
+                    "已开启「联动删除种子」，但当前未检测到监听 DownloadFileDeleted 的已启用插件，联动删种不会生效；请确认已安装「下载器助手」并启用「监听源文件事件」。"
+                )
 
             # 记录 STRM 监控配置状态
             strm_monitor_dirs = []
@@ -1180,6 +1181,58 @@ class RemoveLink(_PluginBase):
         # 清理空目录
         self.delete_empty_folders(path)
 
+    def _has_torrent_delete_listener(self) -> Optional[bool]:
+        """检查宿主是否注册并启用了 DownloadFileDeleted 事件监听者。"""
+        check = getattr(eventmanager, "check", None)
+        if not callable(check):
+            return None
+        try:
+            return bool(check(EventType.DownloadFileDeleted))
+        except Exception as e:
+            logger.debug(f"检查 DownloadFileDeleted 事件监听者失败：{e}")
+            return None
+
+    def _emit_torrent_delete_event(
+        self, path: Path, *, is_directory: bool = False
+    ) -> str:
+        """
+        发送 DownloadFileDeleted 事件并返回明确状态，避免把配置开关误报为删种成功。
+        返回值: disabled | skipped_scrap | no_listener | sent | failed
+        """
+        if not self._delete_torrents:
+            return "disabled"
+        if not is_directory and self._is_scrap_file(path):
+            return "skipped_scrap"
+        if self._has_torrent_delete_listener() is False:
+            logger.warning(
+                f"联动删种前置条件未满足：未检测到监听 DownloadFileDeleted 的已启用插件（请确认已安装「下载器助手」并开启「监听源文件事件」），跳过发送删种事件：{path}"
+            )
+            return "no_listener"
+        try:
+            eventmanager.send_event(EventType.DownloadFileDeleted, {"src": str(path)})
+            logger.info(f"已发送联动删种事件（DownloadFileDeleted）：{path}")
+            return "sent"
+        except Exception as e:
+            logger.error(f"发送联动删种事件失败：{path} - {e}")
+            return "failed"
+
+    def _format_torrent_event_notice(self, statuses: List[str]) -> Optional[str]:
+        """根据本次实际发出的事件状态生成如实反映结果的通知文案。"""
+        if not self._delete_torrents:
+            return None
+        sent_count = sum(1 for status in statuses if status == "sent")
+        no_listener = any(status == "no_listener" for status in statuses)
+        failed = any(status == "failed" for status in statuses)
+        if sent_count > 0 and failed:
+            return f"🌱 已发送联动删种事件（{sent_count} 条路径成功，部分失败，实际结果请在下载器确认）"
+        if sent_count > 0:
+            return f"🌱 已发送联动删种事件（{sent_count} 条路径，实际结果请在下载器确认）"
+        if no_listener:
+            return "⚠️ 联动删种未生效（未检测到监听 DownloadFileDeleted 的插件，请检查下载器助手配置）"
+        if failed:
+            return "⚠️ 联动删种事件发送失败（请查看插件日志）"
+        return "🌱 未触发联动删种事件（仅涉及刮削文件）"
+
     def delete_history(self, path):
         """
         清理path相关的转移记录
@@ -1335,12 +1388,9 @@ class RemoveLink(_PluginBase):
 
             # 清理刮削文件
             self.delete_scrap_infos(task.file_path)
-            if self._delete_torrents:
-                # 只有非刮削文件才发送 DownloadFileDeleted 事件
-                if not self._is_scrap_file(task.file_path):
-                    eventmanager.send_event(
-                        EventType.DownloadFileDeleted, {"src": str(task.file_path)}
-                    )
+            torrent_event_statuses = [
+                self._emit_torrent_delete_event(task.file_path)
+            ]
             # 删除转移记录
             self.delete_history(str(task.file_path))
 
@@ -1359,12 +1409,9 @@ class RemoveLink(_PluginBase):
 
                         # 清理硬链接文件相关的刮削文件
                         self.delete_scrap_infos(file)
-                        if self._delete_torrents:
-                            # 只有非刮削文件才发送 DownloadFileDeleted 事件
-                            if not self._is_scrap_file(file):
-                                eventmanager.send_event(
-                                    EventType.DownloadFileDeleted, {"src": str(file)}
-                                )
+                        torrent_event_statuses.append(
+                            self._emit_torrent_delete_event(file)
+                        )
                         # 删除硬链接文件的转移记录
                         self.delete_history(str(file))
 
@@ -1383,8 +1430,11 @@ class RemoveLink(_PluginBase):
                 # 添加其他操作记录
                 if self._delete_history:
                     notification_parts.append("📝 已清理转移记录")
-                if self._delete_torrents:
-                    notification_parts.append("🌱 已联动删除种子")
+                torrent_notice = self._format_torrent_event_notice(
+                    torrent_event_statuses
+                )
+                if torrent_notice:
+                    notification_parts.append(torrent_notice)
                 if self._delete_scrap_infos:
                     notification_parts.append("🖼️ 已清理刮削文件")
 
@@ -1531,12 +1581,9 @@ class RemoveLink(_PluginBase):
 
                 # 清理刮削文件
                 self.delete_scrap_infos(file_path)
-                if self._delete_torrents:
-                    # 只有非刮削文件才发送 DownloadFileDeleted 事件
-                    if not self._is_scrap_file(file_path):
-                        eventmanager.send_event(
-                            EventType.DownloadFileDeleted, {"src": str(file_path)}
-                        )
+                torrent_event_statuses = [
+                    self._emit_torrent_delete_event(file_path)
+                ]
                 # 删除转移记录
                 self.delete_history(str(file_path))
 
@@ -1553,13 +1600,9 @@ class RemoveLink(_PluginBase):
 
                             # 清理刮削文件
                             self.delete_scrap_infos(file)
-                            if self._delete_torrents:
-                                # 只有非刮削文件才发送 DownloadFileDeleted 事件
-                                if not self._is_scrap_file(file):
-                                    eventmanager.send_event(
-                                        EventType.DownloadFileDeleted,
-                                        {"src": str(file)},
-                                    )
+                            torrent_event_statuses.append(
+                                self._emit_torrent_delete_event(file)
+                            )
                             # 删除转移记录
                             self.delete_history(str(file))
 
@@ -1580,8 +1623,11 @@ class RemoveLink(_PluginBase):
                         # 添加其他操作记录
                         if self._delete_history:
                             notification_parts.append("📝 已清理转移记录")
-                        if self._delete_torrents:
-                            notification_parts.append("🌱 已联动删除种子")
+                        torrent_notice = self._format_torrent_event_notice(
+                            torrent_event_statuses
+                        )
+                        if torrent_notice:
+                            notification_parts.append(torrent_notice)
                         if self._delete_scrap_infos:
                             notification_parts.append("🖼️ 已清理刮削文件")
 
