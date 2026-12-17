@@ -20,13 +20,18 @@
                 <div class="d-flex align-center">
                   <v-avatar size="40" class="mr-3 plugin-logo">
                     <v-img
-                      src="https://raw.githubusercontent.com/DzAvril/MoviePilot-Plugins/main/icons/heatmonitor.png"
+                      v-if="pluginLogoSrc"
+                      :src="pluginLogoSrc"
                       alt="Heat Monitor Logo"
                     >
                       <template v-slot:placeholder>
                         <v-icon color="primary" size="24">mdi-chart-timeline-variant</v-icon>
                       </template>
+                      <template v-slot:error>
+                        <v-icon color="primary" size="24">mdi-chart-timeline-variant</v-icon>
+                      </template>
                     </v-img>
+                    <v-icon v-else color="primary" size="24">mdi-chart-timeline-variant</v-icon>
                   </v-avatar>
                   <div>
                     <div class="text-subtitle-2 font-weight-medium">
@@ -126,13 +131,18 @@
           <div class="d-flex align-center">
             <v-avatar size="48" class="mr-4 plugin-logo">
               <v-img
-                src="https://raw.githubusercontent.com/DzAvril/MoviePilot-Plugins/main/icons/heatmonitor.png"
+                v-if="pluginLogoSrc"
+                :src="pluginLogoSrc"
                 alt="Heat Monitor Logo"
               >
                 <template v-slot:placeholder>
                   <v-icon color="primary" size="28">mdi-chart-timeline-variant</v-icon>
                 </template>
+                <template v-slot:error>
+                  <v-icon color="primary" size="28">mdi-chart-timeline-variant</v-icon>
+                </template>
               </v-img>
+              <v-icon v-else color="primary" size="28">mdi-chart-timeline-variant</v-icon>
             </v-avatar>
             <div>
               <div class="d-flex align-center">
@@ -310,6 +320,7 @@ import { ref, reactive, computed, onMounted, onUnmounted } from 'vue'
 import { useDisplay } from 'vuetify'
 import HeatmapLevels from './HeatmapLevels.vue'
 import TrendChart from './TrendChart.vue'
+import { HEAT_MONITOR_ICON_URL, resolvePluginIconUrl } from '../utils/iconUrl'
 
 // 接收仪表板配置
 const props = defineProps({
@@ -329,6 +340,8 @@ const props = defineProps({
 
 // 使用Vuetify的响应式断点
 const { xs, sm } = useDisplay()
+
+const pluginLogoSrc = computed(() => resolvePluginIconUrl(HEAT_MONITOR_ICON_URL, props.api))
 
 // 从插件配置中获取Dashboard设置
 const dashboardConfig = computed(() => {

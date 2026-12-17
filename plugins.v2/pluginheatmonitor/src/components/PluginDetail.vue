@@ -128,8 +128,11 @@
           <div class="d-flex align-center">
             <!-- Real Plugin Icon/Avatar -->
             <v-avatar size="44" class="mr-3" style="border: 1px solid rgba(0,0,0,0.06); background: white;">
-              <v-img :src="plugin.icon || plugin.plugin_icon || pluginDetailData?.plugin_icon" v-if="plugin.icon || plugin.plugin_icon || pluginDetailData?.plugin_icon">
+              <v-img :src="pluginIconSrc" v-if="pluginIconSrc">
                 <template v-slot:placeholder>
+                  <v-icon size="24" color="primary">mdi-puzzle-outline</v-icon>
+                </template>
+                <template v-slot:error>
                   <v-icon size="24" color="primary">mdi-puzzle-outline</v-icon>
                 </template>
               </v-img>
@@ -251,6 +254,7 @@
 import { ref, reactive, computed, watch, onMounted, onUnmounted } from 'vue'
 import TrendChart from './TrendChart.vue'
 import GitHubHeatmap from './GitHubHeatmap.vue'
+import { resolvePluginIconUrl } from '../utils/iconUrl'
 
 const props = defineProps({
   plugin: {
@@ -277,6 +281,12 @@ const timeRange = ref('30')
 const selectedYear = ref(new Date().getFullYear())
 const availableYears = ref([new Date().getFullYear()])
 const pluginDetailData = ref(null)
+const pluginIconSrc = computed(() =>
+  resolvePluginIconUrl(
+    props.plugin.icon || props.plugin.plugin_icon || pluginDetailData.value?.plugin_icon,
+    props.api
+  )
+)
 const windowWidth = ref(window.innerWidth)
 
 // Tooltip state

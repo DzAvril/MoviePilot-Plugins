@@ -18,6 +18,9 @@
                   <template v-slot:placeholder>
                     <v-icon>mdi-puzzle</v-icon>
                   </template>
+                  <template v-slot:error>
+                    <v-icon>mdi-puzzle</v-icon>
+                  </template>
                 </v-img>
                 <v-icon v-else>mdi-puzzle</v-icon>
               </v-avatar>
@@ -223,6 +226,7 @@
 <script setup>
 import { ref, reactive, computed, watch, onMounted, onUnmounted } from 'vue'
 import { useTheme } from 'vuetify'
+import { resolvePluginIconUrl } from '../utils/iconUrl'
 
 const props = defineProps({
   api: {
@@ -454,7 +458,7 @@ const monthLabels = computed(() => {
 // 获取插件图标
 function getPluginIcon(pluginId) {
   const plugin = pluginOptions.value.find(p => (p.plugin_id === pluginId || p.id === pluginId))
-  return plugin?.plugin_icon || plugin?.icon || null
+  return resolvePluginIconUrl(plugin?.plugin_icon || plugin?.icon, props.api) || null
 }
 
 // 统计方法
