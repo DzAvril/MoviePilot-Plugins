@@ -82,8 +82,22 @@ class RuntimeAdapter:
 
         # 升级宿主后若签名不兼容，保留下载事件拦截，绝不回退成整专下载。
         submit = DownloadSubmissionOwner._submit_prepared_download
-        if not {"prepared", "context", "governance"}.issubset(inspect.signature(submit).parameters):
+        submit_params = inspect.signature(submit).parameters
+        if not {"prepared", "context", "governance"}.issubset(submit_params):
             raise SelectionError("当前 MP 下载契约不兼容，QQ 单曲下载已保护性暂停")
+        plugin_submit_params = inspect.signature(self.plugin._submit_selected).parameters
+        has_var_kw = any(param.kind == inspect.Parameter.VAR_KEYWORD for param in plugin_submit_params.values())
+        if not has_var_kw:
+            expected_params = {
+                name for name, param in submit_params.items()
+                if name != "self" and param.kind not in (inspect.Parameter.VAR_POSITIONAL, inspect.Parameter.VAR_KEYWORD)
+            }
+            accepted_params = {name for name in plugin_submit_params if name not in {"self", "owner"}}
+            unsupported = sorted(expected_params - accepted_params)
+            if unsupported:
+                raise SelectionError(
+                    f"当前 MP 下载契约不兼容（未支持参数：{', '.join(unsupported)}），QQ 单曲下载已保护性暂停"
+                )
         if "include_candidates" not in inspect.signature(search_result._match_torrents).parameters:
             raise SelectionError("当前 MP 搜索契约不兼容，QQ 单曲下载已保护性暂停")
 

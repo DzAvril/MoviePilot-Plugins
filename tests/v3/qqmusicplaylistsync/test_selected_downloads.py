@@ -338,3 +338,244 @@ def test_runtime_adapter_promotes_only_verified_album_files_and_preserves_other_
     assert result._match_torrents is not match_torrents
     newer.uninstall()
     assert result._match_torrents is match_torrents
+
+
+def test_mp_v330_submission_contract_explicit_params_and_settlement(monkeypatch):
+    from contextlib import contextmanager
+    from enum import Enum
+
+    install_fake_modules(monkeypatch)
+    held_locks = []
+
+    class DownloadTaskAction(str, Enum):
+        CREATED = 'created'
+        APPENDED = 'appended'
+        RESUMED = 'resumed'
+        REUSED = 'reused'
+
+    @contextmanager
+    def hold(hashes):
+        held_locks.append(hashes)
+        yield
+
+    locks_mod = ModuleType('app.runtime.locks')
+    locks_mod.downloader_task_locks = SimpleNamespace(hold=hold)
+    schema_dl_mod = ModuleType('app.schemas.download')
+    schema_dl_mod.DownloadTaskAction = DownloadTaskAction
+    monkeypatch.setitem(sys.modules, 'app.runtime.locks', locks_mod)
+    monkeypatch.setitem(sys.modules, 'app.schemas.download', schema_dl_mod)
+
+    ns = plugin_methods({'_submit_selected', '_file_plan', '_record_download_error'},
+                        dict(Path=Path, time=time, replace=replace, SelectionError=selected.SelectionError,
+                             choose_files=selected.choose_files, task_info=selected.task_info,
+                             ensure_paused=selected.ensure_paused, track_file_selection=core.track_file_selection,
+                             logger=SimpleNamespace(info=lambda *_: None, warning=lambda *_: None)))
+
+    def run_case(*, existing=False, registry=None, user_specified=False, downloader='QB',
+                 configured_downloader='QB', initial_state='stoppedDL'):
+        qb = QB(existing)
+        qb.row['state'] = initial_state
+        data = {'selected_downloads': deepcopy(registry or {})}
+        chosen_downloaders = []
+        plugin = SimpleNamespace(
+            SOURCE='qqmusic', plugin_name='音乐歌单同步', _stop=Event(), _adapter_error='',
+            _selection_lock=RLock(), _guard_lock=Lock(),
+            _config={'save_path': '/sata/Download/Music', 'downloader': configured_downloader},
+            _state={'tracks': {
+                core.media_key('netease', 'one'): dict(song=song(core.media_key('netease', 'one')), present=True),
+                core.media_key('netease', 'two'): dict(song=song(core.media_key('netease', 'two'), '山川'), present=True),
+            }},
+            get_data=lambda key: deepcopy(data.get(key)),
+            save_data=lambda k, v: data.update({k: deepcopy(v)}),
+            _download_options=lambda: dict(downloader=configured_downloader, save_path=None),
+            _default_downloader=lambda: 'QB',
+            _resolved_settings=lambda: dict(transfer_type='link'),
+            _download_service=lambda name: (
+                chosen_downloaders.append(name) or SimpleNamespace(
+                    instance=qb, module=SimpleNamespace(normalize_path=lambda p, n: str(p))
+                )
+            ),
+        )
+        for name in ('_submit_selected', '_file_plan', '_record_download_error'):
+            setattr(plugin, name, MethodType(ns[name], plugin))
+        history = SimpleNamespace(media_source='netease', music_type='recording', media_id='one')
+        settled = []
+        prepared_marks = []
+
+        def settle(*, prepared, context, episodes, channel, source, userid, username,
+                   custom_words, actual_downloader, download_hash, layout,
+                   task_action=DownloadTaskAction.CREATED, previous_selection=None,
+                   accepted_files=None, downloader_scope=''):
+            settled.append(dict(
+                prepared=prepared, context=context, actual_downloader=actual_downloader,
+                task_action=task_action, downloader_scope=downloader_scope,
+            ))
+
+        owner = SimpleNamespace(
+            _subscription_download_cancelled=lambda _: False,
+            download_history_repository=SimpleNamespace(get_by_hash=lambda _: history),
+            _download_scope=lambda dl, torrent: f'scope:{dl}',
+            _settle_accepted_download=settle,
+        )
+        governance = SimpleNamespace(
+            mark_started=lambda: None,
+            prepare_submission=lambda ctx: (
+                setattr(ctx, 'subscription_download', {'id': 42}),
+                prepared_marks.append(ctx.subscription_download),
+            ),
+        )
+        context = SimpleNamespace(
+            media_info=SimpleNamespace(media_id='one', media_source='netease', title='纵横四海'),
+            subscription_download={'stale': True},
+        )
+        prepared = Prepared(
+            FILES, folder_name='album', download_dir=Path('/sata/Download/Music'),
+            site_downloader='TR-Site',
+            torrent=SimpleNamespace(title='李荣浩 - 纵横四海', site_cookie=None),
+            media=SimpleNamespace(category='音乐'),
+        )
+        result = plugin._submit_selected(
+            owner, prepared=prepared, context=context, episodes=None, channel=None,
+            source='subscribe', downloader=downloader, userid=None, username=None,
+            label=None, custom_words=None, governance=governance,
+            user_specified=user_specified, task_hashes=frozenset({'A' * 40, 'b' * 40}),
+        )
+        return result, settled, chosen_downloaders, prepared_marks
+
+    # 1. 新建任务：v3.3.0 参数透传 + task_hashes 加锁 + governance.prepare_submission + CREATED
+    res, settled, dls, marks = run_case(existing=False, user_specified=False)
+    assert res == ('a' * 40, None)
+    assert settled[0]['task_action'] == DownloadTaskAction.CREATED
+    assert settled[0]['downloader_scope'] == 'scope:QB'
+    assert marks == [{'id': 42}]
+    assert frozenset({'a' * 40, 'b' * 40}) in held_locks
+
+    # 2. 手动指定下载器（user_specified=True）优先尊重显式 downloader
+    res, settled, dls, _ = run_case(existing=False, user_specified=True, downloader='TR-Manual', configured_downloader='QB')
+    assert res == ('a' * 40, None)
+    assert dls == ['TR-Manual']
+    assert settled[0]['actual_downloader'] == 'TR-Manual'
+
+    # 3. 已有任务追加新曲 -> APPENDED
+    prior_partial = {'a' * 40: dict(hash='a' * 40, downloader='QB', files=[FILES[0]], matches={}, source_root='/sata/Download/Music/album')}
+    res, settled, _, _ = run_case(existing=True, registry=prior_partial)
+    assert res == ('a' * 40, None)
+    assert settled[0]['task_action'] == DownloadTaskAction.APPENDED
+
+    # 4. 已有任务无新增曲目且原为暂停，手动指定 -> RESUMED；非手动 -> REUSED
+    prior_same = {'a' * 40: dict(hash='a' * 40, downloader='QB', files=[FILES[0], FILES[2]], matches={}, source_root='/sata/Download/Music/album')}
+    res, settled, _, _ = run_case(existing=True, registry=prior_same, user_specified=True, initial_state='stoppedDL')
+    assert res == ('a' * 40, None)
+    assert settled[0]['task_action'] == DownloadTaskAction.RESUMED
+
+    res, settled, _, _ = run_case(existing=True, registry=prior_same, user_specified=False, initial_state='uploading')
+    assert res == ('a' * 40, None)
+    assert settled[0]['task_action'] == DownloadTaskAction.REUSED
+
+
+def test_runtime_adapter_validates_v330_and_rejects_unknown_host_params(monkeypatch):
+    @dataclass(frozen=True)
+    class MusicMatch:
+        status: str
+        reason: str
+
+    class MusicOwner:
+        @staticmethod
+        def _music_keywords(media, keyword, include_candidates):
+            return [media.title]
+
+    def match_torrents(*, mediainfo, include_candidates, **kwargs):
+        return []
+
+    class DownloadOwnerV330:
+        def _submit_prepared_download(
+            self, *, prepared, context, episodes, channel, source, downloader,
+            userid, username, label, custom_words, governance,
+            user_specified=False, task_hashes=None,
+        ):
+            return 'original-v330', None
+
+    class DownloadOwnerFuture:
+        def _submit_prepared_download(
+            self, *, prepared, context, episodes, channel, source, downloader,
+            userid, username, label, custom_words, governance,
+            user_specified=False, task_hashes=None, future_flag=False,
+        ):
+            return 'original-future', None
+
+    ns = plugin_methods({'_submit_selected'}, {})
+
+    def bind_modules(owner_cls):
+        result_mod = ModuleType('app.chain.search.result')
+        result_mod._match_torrents = match_torrents
+        search_mod = ModuleType('app.chain.search')
+        search_mod.result = result_mod
+        for name, module in {
+            'app.chain.search': search_mod,
+            'app.chain.search.result': result_mod,
+            'app.chain.search.music': SimpleNamespace(SearchMusicOwner=MusicOwner),
+            'app.chain.download.submission': SimpleNamespace(DownloadSubmissionOwner=owner_cls),
+            'app.domain.music': SimpleNamespace(MusicMatch=MusicMatch),
+        }.items():
+            monkeypatch.setitem(sys.modules, name, module)
+
+    plugin = SimpleNamespace(
+        _stop=Event(),
+        _owns_media=lambda m: bool(m and m.source == 'netease'),
+    )
+    plugin._submit_selected = MethodType(ns['_submit_selected'], plugin)
+
+    # 1. MP v3.3.0 签名通过启动契约校验，且非插件媒体原样透传
+    bind_modules(DownloadOwnerV330)
+    adapter = selected.RuntimeAdapter(plugin)
+    adapter.install()
+    other = SimpleNamespace(source='musicbrainz', title='Other')
+    assert DownloadOwnerV330()._submit_prepared_download(
+        prepared=None, context=SimpleNamespace(media_info=other),
+        episodes=None, channel=None, source='subscribe', downloader=None,
+        userid=None, username=None, label=None, custom_words=None, governance=None,
+        user_specified=True, task_hashes=frozenset({'abc'}),
+    ) == ('original-v330', None)
+    adapter.uninstall()
+
+    # 2. 未来宿主新增未支持参数时，启动校验即失败（绝不创建订阅后逐条 TypeError）
+    bind_modules(DownloadOwnerFuture)
+    with pytest.raises(selected.SelectionError, match='future_flag'):
+        selected.RuntimeAdapter(plugin).install()
+
+
+def test_sync_fails_fast_when_adapter_error_is_set(tmp_path):
+    import fcntl
+    ns = plugin_methods({'sync', '_queue_search'}, dict(
+        fcntl=fcntl, time=time, deepcopy=deepcopy,
+        PlaylistError=core.PlaylistError,
+        playlist_ids=core.playlist_ids,
+        netease_playlist_id=core.netease_playlist_id,
+        media_key=core.media_key,
+        merge_playlists=core.merge_playlists,
+        summary=core.summary,
+        process_pending=lambda *a, **kw: (_ for _ in ()).throw(AssertionError('should not create subscriptions')),
+        logger=SimpleNamespace(info=lambda *_: None, warning=lambda *_: None, error=lambda *_: None),
+    ))
+    saved = []
+    plugin = SimpleNamespace(
+        _stop=Event(),
+        _adapter_error='当前 MP 下载契约不兼容（未支持参数：future_flag），QQ 单曲下载已保护性暂停',
+        _config={'enabled': True, 'dry_run': False, 'netease_playlist_urls': '3778678',
+                 'playlist_urls': '', 'immediate_search': True, 'subscribe_workers': 1},
+        _state={'version': 2, 'tracks': {}},
+        get_state=lambda: True,
+        get_data_path=lambda: tmp_path,
+        get_data=lambda key: {'version': 2, 'tracks': {}} if key == 'sync_state_v1' else None,
+        save_data=lambda k, v: saved.append((k, deepcopy(v))),
+        _save=lambda s: saved.append(('state', deepcopy(s))),
+        _resolve_playlist_id=lambda x: x,
+        _fetch_playlists=lambda pids: ({'netease:3778678': {'id': 'netease:3778678', 'source': 'netease', 'title': '测试歌单', 'total': 1, 'songs': [song()]}}, {}),
+        STATE_KEY='sync_state_v1',
+    )
+    plugin.sync = MethodType(ns['sync'], plugin)
+    plugin._queue_search = MethodType(ns['_queue_search'], plugin)
+    res = plugin.sync()
+    assert res['success'] is False
+    assert 'future_flag' in res['message']
+    assert plugin._queue_search() == 0
