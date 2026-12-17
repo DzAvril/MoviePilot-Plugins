@@ -36,6 +36,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - run: python -m pip install requests beautifulsoup4
       - run: python -m compileall -q plugins.v3/zvideohelper
       - run: python -m unittest discover -s tests/v3/zvideohelper -v
       - run: python .github/scripts/check_plugin_versions.py package.v3.json
