@@ -17,9 +17,9 @@ from app.sdk.services import DownloaderHelper
 from app.core.config import settings
 from app.schemas import NotificationType
 
-from .core import (DEFAULTS, TRANSIENT, classify, config_values, digest, lines, observe,
-                   parse_mappings, safe_message, task_record, value)
-from .files import TRASH, inspect_sources, move_to_trash, reconcile_entry, restore_entry
+from .core import (DEFAULTS, TRANSIENT, classify, config_values, digest, legacy_preview_fallback,
+                   lines, observe, parse_mappings, safe_message, task_record, value)
+from .files import TRASH, inspect_sources, inspect_task_data, move_to_trash, reconcile_entry, restore_entry
 
 OPERATION_LOCK = threading.Lock()
 CONFIRMATIONS = {"tag": "标记选中任务", "remove": "移除任务并保留文件", "quarantine": "移入回收区"}
@@ -33,7 +33,7 @@ class CleanInvalidSeed(_PluginBase):
     plugin_name = "清理无效做种"
     plugin_desc = "复核失效种子、保护跨下载器做种，源文件清理可预览、可恢复。"
     plugin_icon = "https://raw.githubusercontent.com/DzAvril/MoviePilot-Plugins/a06b2f2a7916a9e492fdf5b0a25e30a38ca28127/icons/CleanInvalidSeed-3.0.2.png"
-    plugin_version = "3.0.4"
+    plugin_version = "3.0.5"
     plugin_author = "DzAvril"
     author_url = "https://github.com/DzAvril"
     plugin_config_prefix = "cleaninvalidseed"
@@ -48,6 +48,12 @@ class CleanInvalidSeed(_PluginBase):
         self._state_lock = threading.RLock()
         self._busy = False
         self._error = ""
+        self._migration_notice = (
+            "检测到旧版自动清理开关，升级到 3.0 后已安全回退为「仅预览」；如需定时标记或移除失效任务，请在插件设置中重新选择「定时处理方式」并保存。"
+            if legacy_preview_fallback(config) else ""
+        )
+        if self._migration_notice:
+            logger.warning(f"[CleanInvalidSeed] {self._migration_notice}")
         try:
             self._config = config_values(config)
             if self._config["cron"]:
@@ -153,23 +159,30 @@ class CleanInvalidSeed(_PluginBase):
 
     def _evaluate(self, config, stop):
         tasks, available, services = self._inventory(config, stop)
-        rows = classify(tasks, config)
         warnings = []
-        if config["detect_invalid_files"]:
+        mappings = []
+        if config["detect_invalid_files"] or config["download_dirs"]:
             try:
                 mappings = parse_mappings(config["download_dirs"])
             except ValueError as error:
                 warnings.append(str(error))
                 mappings = []
+        data_states = {}
+        if mappings:
+            data_states, data_warnings = inspect_task_data(mappings, tasks, stop.is_set)
+            warnings.extend(data_warnings)
+        rows = classify(tasks, config, data_states=data_states)
+        if config["detect_invalid_files"]:
             if not mappings:
                 if not warnings:
                     warnings.append("未配置目录映射，本轮仅检测种子任务")
             else:
-                files, warnings = inspect_sources(mappings, tasks, config, time.time(), stop.is_set)
+                files, file_warnings = inspect_sources(mappings, tasks, config, time.time(), stop.is_set)
                 rows.extend(files)
+                warnings.extend(file_warnings)
         if stop.is_set():
             raise ValueError("配置已变更或检测已停止，请重新检测")
-        return rows, warnings, available, services
+        return rows, list(dict.fromkeys(warnings))[:30], available, services
 
     def _review(self, config, stop):
         rows, warnings, available, _ = self._evaluate(config, stop)
@@ -357,7 +370,8 @@ class CleanInvalidSeed(_PluginBase):
         with self._state_lock:
             current_revision = digest([self._state.get("report", {}).get("scan_id"),
                                        self._state.get("last_error"), self._state["history"][:1],
-                                       len(self._state["trash"]), self._config, self._error])
+                                       len(self._state["trash"]), self._config, self._error,
+                                       self._migration_notice])
             busy = self._busy or OPERATION_LOCK.locked()
             if revision == current_revision:
                 return {"success": True, "unchanged": True, "revision": current_revision, "busy": busy}
@@ -375,7 +389,7 @@ class CleanInvalidSeed(_PluginBase):
                 choices = []
             plan_current = not self._error and report.get("config_digest") == digest(self._config)
             return {"success": True, "revision": current_revision, "busy": busy, "config_error": self._error,
-                    "plan_current": plan_current,
+                    "migration_notice": self._migration_notice, "plan_current": plan_current,
                     "config": self._config, "report": {**report, "rows": public_rows},
                     "last_error": self._state.get("last_error", {}), "history": deepcopy(self._state["history"]),
                     "trash": sorted(trash, key=lambda x: x["at"], reverse=True), "downloaders": choices,

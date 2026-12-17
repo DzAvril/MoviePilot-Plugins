@@ -471,3 +471,30 @@ def test_reselecting_a_downloader_repairs_task_scans_without_bypassing_source_pr
     plugin.init_plugin({'downloaders': ['QB'], 'detect_invalid_files': True})
     assert not plugin.clean_invalid_seed(preview=True)['success']
     assert not qb.calls
+
+
+def test_legacy_destructive_switch_migration_emits_notice_and_keeps_preview(runtime, monkeypatch):
+    plugin, *_ = setup(runtime, monkeypatch)
+    warnings = []
+    monkeypatch.setattr(runtime.logger, 'warning', lambda msg: warnings.append(msg))
+    plugin.init_plugin({'enabled': True, 'downloaders': ['QB'], 'delete_invalid_torrents': True})
+    assert plugin._config['action'] == 'preview'
+    assert plugin._migration_notice and '仅预览' in plugin._migration_notice
+    assert any('仅预览' in msg for msg in warnings)
+    page = plugin.page_data()
+    assert page['migration_notice'] == plugin._migration_notice
+    # Once user explicitly saves action, migration notice clears.
+    plugin.init_plugin({'enabled': True, 'downloaders': ['QB'], 'action': 'preview', 'delete_invalid_torrents': True})
+    assert plugin.page_data()['migration_notice'] == ''
+
+
+def test_downloader_reported_missing_files_flag_healthy_tracker_as_warning_not_candidate(runtime, monkeypatch):
+    plugin, qb, *_ = setup(runtime, monkeypatch)
+    qb.rows[0]['state'] = 'missingFiles'
+    qb.rows[0]['trackers'] = [{'url': 'https://pt.example/announce', 'tier': 0, 'status': 2, 'msg': ''}]
+    assert plugin.clean_invalid_seed(preview=True)['success']
+    row = next(item for item in plugin.page_data()['report']['rows'] if item['name'] == qb.rows[0]['name'])
+    assert row['status'] == 'warning'
+    assert row['data_status'] == 'missing'
+    assert 'Tracker 正常／数据缺失' in row['reason']
+    assert row['ready'] is False

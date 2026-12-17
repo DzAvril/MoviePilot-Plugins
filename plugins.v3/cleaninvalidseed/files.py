@@ -6,7 +6,7 @@ import ctypes
 import sys
 from pathlib import Path
 
-from .core import digest, lines, mapped_paths, overlaps
+from .core import digest, lines, map_task_paths, mapped_paths, overlaps
 
 TRASH = ".cleaninvalidseed-trash"
 PARTIAL = (".!qb", ".part", ".partial", ".tmp", ".!ut")
@@ -81,6 +81,59 @@ def inspect_sources(mappings, tasks, config, now, stopped=lambda: False):
             if len(rows) > 1000:
                 raise ValueError("源文件候选超过 1000，已停止，请缩小目录范围")
     return rows, list(dict.fromkeys(warnings))[:30]
+
+
+def inspect_task_data(mappings, tasks, stopped=lambda: False):
+    """Read-only check of task local data under verified, non-empty mounted mapping roots."""
+    healthy_roots = set()
+    warnings = []
+    for mapping in mappings:
+        if stopped():
+            raise ValueError("检测已停止")
+        root = Path(mapping["root"])
+        try:
+            root_stat(root)
+            mapped_paths(mapping, tasks)
+            has_visible_entry = any(not child.name.startswith(".") for child in root.iterdir())
+        except (ValueError, OSError) as error:
+            warnings.append(f"{root}：{error}" if isinstance(error, ValueError) else f"{root}：目录暂不可读取，跳过本地数据验证")
+            continue
+        if not has_visible_entry:
+            warnings.append(f"{root}：挂载目录为空，无法区分卷掉线与文件缺失，跳过本地数据验证")
+            continue
+        healthy_roots.add(str(root))
+
+    states = {}
+    for task in tasks:
+        if stopped():
+            raise ValueError("检测已停止")
+        mapped = map_task_paths(task, mappings)
+        if not mapped or any(root not in healthy_roots for root, _ in mapped):
+            states[task["id"]] = {"state": "unverified", "detail": "未匹配到已验证的目录映射，无法验证本地文件"}
+            continue
+        existing = missing = 0
+        io_error = False
+        for _, mp_path in mapped:
+            try:
+                Path(mp_path).lstat()
+                existing += 1
+            except (FileNotFoundError, NotADirectoryError):
+                missing += 1
+            except OSError:
+                io_error = True
+                break
+        if io_error:
+            states[task["id"]] = {"state": "unverified", "detail": "权限或 I/O 错误，无法验证本地文件"}
+        elif missing == 0:
+            states[task["id"]] = {"state": "present", "detail": "本地文件存在"}
+        elif existing == 0:
+            states[task["id"]] = {"state": "missing", "detail": "映射目录中未找到任务文件"}
+        else:
+            states[task["id"]] = {
+                "state": "partial",
+                "detail": f"映射目录中缺少 {missing}/{existing + missing} 个任务文件",
+            }
+    return states, list(dict.fromkeys(warnings))[:30]
 
 
 def _move_no_replace(source_fd, source, destination_fd, destination):

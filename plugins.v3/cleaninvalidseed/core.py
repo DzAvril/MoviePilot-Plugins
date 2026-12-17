@@ -35,6 +35,11 @@ def normalized(value):
     return " ".join(str(value or "").strip().split()).casefold().rstrip(".!。")
 
 
+def legacy_preview_fallback(config):
+    old = config or {}
+    return "action" not in old and (old.get("delete_invalid_torrents") is True or old.get("label_only") is True)
+
+
 def config_values(config):
     old = config or {}
     result = {**DEFAULTS, **{k: v for k, v in old.items() if k in DEFAULTS and v is not None}}
@@ -158,26 +163,63 @@ def task_record(torrent, kind, service, *, files=None, trackers=None):
             "progress": number(torrent, "progress") if kind == "qbittorrent" else number(torrent, "percent_done", "percentDone"),
             "seed_seconds": number(torrent, "seeding_time", "seconds_seeding", "secondsSeeding"),
             "tags": tags, "category": str(value(torrent, "category", default="")),
-            "local_error": kind == "transmission" and value(torrent, "error", default=0) == 3,
+            "local_error": (kind == "transmission" and value(torrent, "error", default=0) == 3)
+            or (kind == "qbittorrent" and state.casefold() == "missingfiles"),
             "added": str(value(torrent, "added_on", "added_date", "addedDate", default="")),
             "paths": paths, "trackers": tracker_records(torrent, kind, trackers)}
 
 
-def classify(tasks, config):
+def map_task_paths(task, mappings):
+    """Map every path of a task through configured directory mappings; partial mappings stay unverified."""
+    if not task.get("paths") or not mappings:
+        return None
+    mapped = []
+    for path in task["paths"]:
+        p = PurePosixPath(path)
+        hit = None
+        for mapping in mappings:
+            for alias in [mapping["root"], *mapping["aliases"]]:
+                base = PurePosixPath(alias)
+                if p == base or base in p.parents:
+                    hit = (mapping["root"], str(PurePosixPath(mapping["root"]) / p.relative_to(base)))
+                    break
+            if hit:
+                break
+        if not hit:
+            return None
+        mapped.append(hit)
+    return mapped
+
+
+def classify(tasks, config, data_states=None):
     """A healthy peer on the same Tracker is additional evidence, never a replacement for exact errors."""
     healthy_hosts = {t["host"] for task in tasks for t in task["trackers"] if t["healthy"]}
     errors = PERMANENT_ERRORS | {normalized(x) for x in lines(config["custom_error_msg"]) if not TRANSIENT.search(x)}
+    data_states = data_states or {}
     results = []
     for task in tasks:
         if task["service"] not in config["downloaders"]:
             continue
-        item = {**task, "status": "healthy", "reason": "Tracker 工作正常", "eligible": False}
+        if task["local_error"]:
+            data_status, data_detail = "missing", "下载器报告本地文件缺失或异常"
+        elif task["id"] in data_states:
+            data_status = data_states[task["id"]]["state"]
+            data_detail = data_states[task["id"]]["detail"]
+        else:
+            data_status, data_detail = "unverified", "无法验证本地文件"
+        item = {**task, "status": "healthy", "reason": "Tracker 工作正常", "eligible": False,
+                "data_status": data_status, "data_detail": data_detail}
         trackers = task["trackers"]
         invalid = bool(trackers) and all(t["failed"] and t["message"] in errors and not TRANSIENT.search(t["message"]) for t in trackers)
         if not trackers:
             item.update(status="unknown", reason="未取得可验证的 Tracker 信息，保留任务")
         elif any(t["healthy"] for t in trackers):
-            pass
+            if data_status in ("missing", "partial"):
+                label = "数据缺失" if data_status == "missing" else "部分数据缺失"
+                if task["progress"] != 1 or re.search(r"paused|stopped|checking|check |queued|moving|metadata", task["state"], re.I):
+                    item.update(status="protected", reason=f"Tracker 正常／{label}（任务暂停、未完成或校验中，保留任务）")
+                else:
+                    item.update(status="warning", reason=f"Tracker 正常／{label}：{data_detail}，保留任务等待人工核查")
         elif not invalid:
             item.update(status="warning", reason="临时故障或证据不足，保留任务")
         elif not all(t["host"] in healthy_hosts for t in trackers):

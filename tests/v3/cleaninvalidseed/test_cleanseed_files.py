@@ -140,3 +140,67 @@ def test_reconciliation_preserves_uncertain_entries_without_following_or_mutatin
     if change == 'foreign_target':
         assert (trash / 'pending').read_bytes() == b'foreign'
         assert (orphan / 'b.mkv').read_bytes() == b'orphan'
+
+
+def test_task_data_inspection_handles_missing_partial_restored_empty_mount_and_permission_errors(tmp_path):
+    root = tmp_path / "downloads"
+    root.mkdir()
+    present_file = root / "Present" / "a.mkv"
+    present_file.parent.mkdir()
+    present_file.write_bytes(b"ok")
+    partial_dir = root / "Partial"
+    partial_dir.mkdir()
+    (partial_dir / "part1.mkv").write_bytes(b"ok")
+
+    mapping = {"root": str(root), "aliases": ["/tr/downloads"]}
+    config = core.config_values({"downloaders": ["TR"]})
+    tracker = [{"announce": "https://pt.example/announce", "has_announced": True, "last_announce_succeeded": True, "last_announce_result": "Success"}]
+
+    t_present = core.task_record({"hashString": "h1", "name": "Present", "status": "seeding", "percentDone": 1.0, "downloadDir": "/tr/downloads", "addedDate": 1, "secondsSeeding": 900000, "error": 0}, "transmission", "TR", files=[{"name": "Present/a.mkv"}], trackers=tracker)
+    t_missing = core.task_record({"hashString": "h2", "name": "Missing", "status": "seeding", "percentDone": 1.0, "downloadDir": "/tr/downloads", "addedDate": 1, "secondsSeeding": 900000, "error": 0}, "transmission", "TR", files=[{"name": "Missing/gone.mkv"}], trackers=tracker)
+    t_partial = core.task_record({"hashString": "h3", "name": "Partial", "status": "seeding", "percentDone": 1.0, "downloadDir": "/tr/downloads", "addedDate": 1, "secondsSeeding": 900000, "error": 0}, "transmission", "TR", files=[{"name": "Partial/part1.mkv"}, {"name": "Partial/part2.mkv"}], trackers=tracker)
+    t_paused = core.task_record({"hashString": "h4", "name": "PausedMissing", "status": "stopped", "percentDone": 1.0, "downloadDir": "/tr/downloads", "addedDate": 1, "secondsSeeding": 900000, "error": 0}, "transmission", "TR", files=[{"name": "PausedMissing/gone.mkv"}], trackers=tracker)
+    t_incomplete = core.task_record({"hashString": "h5", "name": "Incomplete", "status": "downloading", "percentDone": 0.5, "downloadDir": "/tr/downloads", "addedDate": 1, "secondsSeeding": 0, "error": 0}, "transmission", "TR", files=[{"name": "Incomplete/gone.mkv"}], trackers=tracker)
+    tasks = [t_present, t_missing, t_partial, t_paused, t_incomplete]
+
+    states, warnings = files.inspect_task_data([mapping], tasks)
+    assert not warnings
+    rows = {r["name"]: r for r in core.classify(tasks, config, data_states=states)}
+    assert rows["Present"]["status"] == "healthy" and rows["Present"]["data_status"] == "present"
+    assert rows["Missing"]["status"] == "warning" and rows["Missing"]["data_status"] == "missing"
+    assert "Tracker 正常／数据缺失" in rows["Missing"]["reason"]
+    assert rows["Partial"]["status"] == "warning" and rows["Partial"]["data_status"] == "partial"
+    assert "Tracker 正常／部分数据缺失" in rows["Partial"]["reason"]
+    assert rows["PausedMissing"]["status"] == "protected" and rows["PausedMissing"]["data_status"] == "missing"
+    assert rows["Incomplete"]["status"] == "protected" and rows["Incomplete"]["data_status"] == "missing"
+
+    # File restored -> returns to healthy / present
+    (root / "Missing").mkdir()
+    (root / "Missing" / "gone.mkv").write_bytes(b"restored")
+    restored_states, _ = files.inspect_task_data([mapping], [t_missing, t_present])
+    restored_rows = {r["name"]: r for r in core.classify([t_missing, t_present], config, data_states=restored_states)}
+    assert restored_rows["Missing"]["status"] == "healthy" and restored_rows["Missing"]["data_status"] == "present"
+
+    # Empty mount directory (simulating unmounted volume) -> unverified, never false missing
+    empty_mount = tmp_path / "empty_vol"
+    empty_mount.mkdir()
+    empty_mapping = {"root": str(empty_mount), "aliases": ["/tr/empty"]}
+    t_empty = core.task_record({"hashString": "h6", "name": "Unmounted", "status": "seeding", "percentDone": 1.0, "downloadDir": "/tr/empty", "addedDate": 1, "secondsSeeding": 900000, "error": 0}, "transmission", "TR", files=[{"name": "Unmounted/a.mkv"}], trackers=tracker)
+    empty_states, empty_warnings = files.inspect_task_data([empty_mapping], [t_empty])
+    assert empty_warnings and "挂载目录为空" in empty_warnings[0]
+    empty_row = core.classify([t_empty], config, data_states=empty_states)[0]
+    assert empty_row["status"] == "healthy" and empty_row["data_status"] == "unverified"
+
+    # Permission error on subdirectory -> unverified (if not root)
+    if os.geteuid() != 0:
+        locked = root / "Locked"
+        locked.mkdir()
+        (locked / "secret.mkv").write_bytes(b"x")
+        os.chmod(locked, 0o000)
+        try:
+            t_locked = core.task_record({"hashString": "h7", "name": "Locked", "status": "seeding", "percentDone": 1.0, "downloadDir": "/tr/downloads", "addedDate": 1, "secondsSeeding": 900000, "error": 0}, "transmission", "TR", files=[{"name": "Locked/secret.mkv"}], trackers=tracker)
+            locked_states, _ = files.inspect_task_data([mapping], [t_present, t_locked])
+            locked_rows = {r["name"]: r for r in core.classify([t_present, t_locked], config, data_states=locked_states)}
+            assert locked_rows["Locked"]["status"] == "healthy" and locked_rows["Locked"]["data_status"] == "unverified"
+        finally:
+            os.chmod(locked, 0o700)
